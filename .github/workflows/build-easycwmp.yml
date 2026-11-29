@@ -1,0 +1,124 @@
+name: Build easycwmp apk (TR-069 client, airoha)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ponwrt_ref:
+        description: ponwrt branch/commit, must match the running kernel
+        required: false
+        default: master
+      target:
+        description: target subtarget
+        required: false
+        default: an7581
+  push:
+    branches: [ main ]
+    paths:
+      - 'packages/**'
+      - '.github/workflows/build-easycwmp.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: easycwmp-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      TARGET: ${{ inputs.target || 'an7581' }}
+      REF: ${{ inputs.ponwrt_ref || 'master' }}
+
+    steps:
+      - name: Checkout build recipes
+        uses: actions/checkout@v4
+
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true
+          sudo docker image prune --all --force 2>/dev/null || true
+          df -h /
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gawk bison flex gettext \
+            libncurses5-dev libssl-dev zlib1g-dev libelf-dev \
+            python3 python3-pip python3-setuptools rsync unzip \
+            wget curl git subversion mercurial device-tree-compiler \
+            liblz4-tool xxd cpio swig libssl3
+
+      - name: Clone ponwrt
+        run: |
+          if ! git clone --depth=1 --branch "$REF" https://github.com/pbs05/ponwrt.git pw; then
+            rm -rf pw
+            git init pw
+            cd pw
+            git remote add origin https://github.com/pbs05/ponwrt.git
+            git fetch --depth=1 origin "$REF" || git fetch --depth=1 origin master
+            git checkout FETCH_HEAD
+            cd ..
+          fi
+          cd pw
+          git log -1 --format='%H %s' | tee /tmp/ponwrt.commit
+          git tag -f v0.0.0-build
+
+      - name: Add local packages
+        run: |
+          cp -r packages/libmicroxml pw/package/libmicroxml
+          cp -r packages/easycwmp pw/package/easycwmp
+          ls -l pw/package/libmicroxml pw/package/easycwmp
+
+      - name: Update feeds
+        run: |
+          cd pw
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          ./scripts/feeds install libcurl libjson-c libubox libubus libuci curl
+
+      - name: Configure
+        run: |
+          cd pw
+          cp configs/$TARGET.config .config
+          echo 'CONFIG_PACKAGE_easycwmp=m' >> .config
+          echo 'CONFIG_EASYCWMP_SCRIPTS_FULL=y' >> .config
+          echo 'CONFIG_EASYCWMP_DATA_MODEL_TR181=y' >> .config
+          make defconfig
+          grep -E '^CONFIG_(PACKAGE_easycwmp|EASYCWMP_|TARGET_ARCH_PACKAGES|USE_APK)' .config | sort
+
+      - name: Build tools and toolchain
+        run: |
+          cd pw
+          make -j$(nproc) tools/install
+          make -j$(nproc) toolchain/install
+
+      - name: Build easycwmp packages
+        run: |
+          cd pw
+          set -o pipefail
+          make -j$(nproc) package/libmicroxml/compile 2>&1 | tee /tmp/log-libmicroxml.txt | tail -20
+          make -j$(nproc) package/easycwmp/compile 2>&1 | tee /tmp/log-easycwmp.txt | tail -40
+
+      - name: Collect apks
+        run: |
+          mkdir -p out/apk
+          find pw/bin/packages -name '*.apk' -exec cp -v {} out/apk/ \;
+          cd out/apk
+          APK=$(find /home/runner/work -path '*staging_dir/host/bin/apk' 2>/dev/null | head -1)
+          if [ -n "$APK" ]; then
+            "$APK" index --rewrite-arch aarch64_cortex-a53 -o APKINDEX *.apk || true
+          fi
+          ls -lh | tail -20
+          cp /tmp/ponwrt.commit ../ponwrt-commit.txt
+          cp /tmp/log-easycwmp.txt ../
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: easycwmp-apks-${{ env.TARGET }}
+          path: out/
+          retention-days: 30
