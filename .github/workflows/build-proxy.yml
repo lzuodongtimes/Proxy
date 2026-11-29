@@ -1,0 +1,350 @@
+name: Build proxy LuCI packages (apk / airoha)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ponwrt_ref:
+        description: pbs05/ponwrt 的分支或提交（要与设备固件同一提交，否则 kmod 内核版本对不上）
+        required: false
+        default: master
+      target:
+        description: 目标平台（an7581 / an7583）
+        required: false
+        default: an7581
+      skip_kernel:
+        description: 跳过内核编译（只出纯用户态包，kmod 会缺失）
+        type: boolean
+        required: false
+        default: false
+  schedule:
+    - cron: '0 20 * * 0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: proxy-pkgs-${{ inputs.target || 'an7581' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      PONWRT_REF: ${{ inputs.ponwrt_ref || 'master' }}
+      TARGET: ${{ inputs.target || 'an7581' }}
+
+    steps:
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /opt/pipx /usr/share/swift /usr/share/miniconda \
+            /root/.cache /tmp/* /var/tmp/* || true
+          sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
+          docker system prune -af --volumes || true
+          df -h /
+
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler flex gawk \
+            gettext git g++-multilib gcc-multilib gperf help2man intltool \
+            libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev \
+            libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev \
+            libtool libyaml-dev lld llvm ninja-build p7zip-full patch pkgconf \
+            python3 python3-docutils python3-pip python3-ply python3-pyelftools \
+            qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo \
+            uglifyjs unzip wget xmlto xxd zlib1g-dev zstd zip
+          sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
+
+      - name: Clone ponwrt at the firmware commit
+        run: |
+          REF="${{ env.PONWRT_REF }}"
+          git init -q /tmp/pw
+          git -C /tmp/pw remote add origin https://github.com/pbs05/ponwrt.git
+          if git -C /tmp/pw fetch -q --depth=1 origin "$REF"; then
+            echo "直接取到 $REF"
+          else
+            SHA=$(git ls-remote https://github.com/pbs05/ponwrt.git | awk '{print $1}' | grep -i "^${REF}" | head -1)
+            [ -n "$SHA" ] || { echo "::error::仓库里找不到 $REF"; exit 1; }
+            git -C /tmp/pw fetch -q --depth=1 origin "$SHA"
+          fi
+          git -C /tmp/pw checkout -q FETCH_HEAD
+          git -C /tmp/pw tag -f v0.0.0-build >/dev/null 2>&1 || true
+          echo "ponwrt HEAD: $(git -C /tmp/pw rev-parse --short HEAD)"
+
+      - name: Add third-party feeds
+        run: |
+          cd /tmp/pw
+          # kenzok8/small：passwall / passwall2 / openclash / ssr-plus / nikki 的 LuCI 与全部内核二进制
+          grep -q "src-git small" feeds.conf.default \
+            || echo "src-git small https://github.com/kenzok8/small.git" >> feeds.conf.default
+          # 大鹅 dae 与 honk（带 LuCI 中文包）
+          grep -q "src-git daeuniverse" feeds.conf.default \
+            || echo "src-git daeuniverse https://github.com/QiuSimons/luci-app-daeuniverse.git" >> feeds.conf.default
+          # sing-box 中文 LuCI 面板
+          grep -q "src-git singboxui" feeds.conf.default \
+            || echo "src-git singboxui https://github.com/lauyv/luci-app-sing-box.git" >> feeds.conf.default
+          ./scripts/feeds update -a
+          # dae/honk 统一取 daeuniverse 那份，避免和 kenzok8 里的同名包打架
+          rm -rf feeds/small/dae feeds/small/honk
+          ./scripts/feeds install -a
+          echo "--- 关键包是否落地"
+          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
+                   luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box luci-app-daeuniverse \
+                   luci-app-honk dae honk xray-core sing-box mihomo; do
+            ls -d package/feeds/*/"$p" 2>/dev/null | head -1 || echo "  MISSING $p"
+          done
+
+      - name: Configure target
+        run: |
+          cd /tmp/pw
+          cp "configs/${{ env.TARGET }}.config" .config
+
+          enable() {
+            key="CONFIG_PACKAGE_$1"
+            sed -i "s|^# *${key} is not set$|${key}=y|" .config
+            grep -q "^${key}=y" .config || echo "${key}=y" >> .config
+          }
+
+          # 中文界面
+          sed -i 's|^# CONFIG_LUCI_LANG_zh_Hans is not set|CONFIG_LUCI_LANG_zh_Hans=y|' .config
+          grep -q '^CONFIG_LUCI_LANG_zh_Hans=y' .config || echo 'CONFIG_LUCI_LANG_zh_Hans=y' >> .config
+
+          for p in \
+            luci-app-passwall luci-i18n-passwall-zh-cn \
+            luci-app-passwall2 luci-i18n-passwall2-zh-cn \
+            luci-app-openclash luci-i18n-openclash-zh-cn \
+            luci-app-nikki luci-i18n-nikki-zh-cn \
+            luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn \
+            luci-app-homeproxy luci-i18n-homeproxy-zh-cn \
+            luci-app-sing-box \
+            luci-app-daeuniverse luci-i18n-daeuniverse-zh-cn \
+            luci-app-honk luci-i18n-honk-zh-cn \
+            dae honk nikki mihomo sing-box xray-core ; do
+            enable "$p"
+          done
+
+          make defconfig
+          echo "=== 实际落进 .config 的"
+          grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|ssr-plus|homeproxy|sing-box|daeuniverse|honk)|dae|honk|nikki|mihomo|sing-box|xray-core)$" .config || true
+          echo "=== 中文语言包"
+          grep -E "^CONFIG_PACKAGE_luci-i18n-.*-zh-cn=y" .config || echo "  (无)"
+          grep -E "^CONFIG_TARGET_(BOARD|ARCH_PACKAGES)|^CONFIG_USE_APK" .config
+
+      - name: Build host tools and cross toolchain
+        run: |
+          cd /tmp/pw
+          make -j"$(nproc)" tools/install
+          make -j"$(nproc)" toolchain/install
+
+      - name: Build kernel (kmods must match the device kernel)
+        if: ${{ inputs.skip_kernel != true }}
+        run: |
+          cd /tmp/pw
+          if ! make -j"$(nproc)" target/linux/compile; then
+            echo "::warning::内核编译失败，下面单线程 V=sc 重跑，把真实报错打全"
+            make -j1 target/linux/compile V=sc
+          fi
+
+      - name: Build proxy packages
+        run: |
+          cd /tmp/pw
+          : > /tmp/failed.txt
+          build_one() {
+            p="$1"
+            tgt=""
+            for t in "package/$p" package/feeds/*/"$p"; do
+              [ -d "$t" ] && { tgt="$t"; break; }
+            done
+            if [ -z "$tgt" ]; then
+              echo "  SKIP $p（树的任何 feed 里都没有这个包）"
+              echo "$p  (not found)" >> /tmp/failed.txt
+              return 0
+            fi
+            echo "=== $p  ($tgt)"
+            if make -j"$(nproc)" "$tgt/compile" > "/tmp/log-$p.txt" 2>&1; then
+              echo "  OK"
+            else
+              echo "  FAIL（日志尾部见下）"
+              tail -25 "/tmp/log-$p.txt" | sed 's/^/    /'
+              echo "$p  (compile failed, see artifact logs)" >> /tmp/failed.txt
+            fi
+          }
+
+          # 中文界面 + 九个面板
+          for p in luci-app-passwall luci-i18n-passwall-zh-cn \
+                   luci-app-passwall2 luci-i18n-passwall2-zh-cn \
+                   luci-app-openclash luci-i18n-openclash-zh-cn \
+                   luci-app-nikki luci-i18n-nikki-zh-cn \
+                   luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn \
+                   luci-app-homeproxy luci-i18n-homeproxy-zh-cn \
+                   luci-app-sing-box \
+                   luci-app-daeuniverse luci-i18n-daeuniverse-zh-cn \
+                   luci-app-honk luci-i18n-honk-zh-cn ; do
+            build_one "$p"
+          done
+
+          # 各面板跑起来要用到的核心与依赖
+          for p in xray-core sing-box mihomo hysteria trojan-plus shadowsocks-rust \
+                   shadowsocksr-libev chinadns-ng dns2socks microsocks naiveproxy \
+                   shadow-tls simple-obfs v2ray-plugin tuic-client \
+                   v2ray-geodata v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml \
+                   dae honk nikki lua libuci-lua luci-compat luci-lib-jsonc \
+                   luasocket luci-lib-nixio \
+                   ip-full dnsmasq-full coreutils coreutils-base64 coreutils-nohup \
+                   coreutils-timeout resolveip unzip flock ca-bundle bash ruby ruby-yaml \
+                   jshn cgi-io jsonfilter sqlite3-cli usign yq \
+                   ucode-mod-digest ucode-mod-math ucode-mod-uloop luci-lib-daeuniverse \
+                   kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy \
+                   kmod-nft-queue kmod-sched-core kmod-sched-bpf kmod-veth ; do
+            build_one "$p"
+          done
+
+          echo "=== 失败清单"
+          cat /tmp/failed.txt || true
+
+      - name: Collect apks and write install docs
+        run: |
+          cd /tmp/pw
+          OUT=/tmp/out/proxy-apks
+          rm -rf "$OUT"; mkdir -p "$OUT/apk"
+          find bin/packages -name '*.apk' -exec cp -n {} "$OUT/apk/" \;
+          echo "收集到 $(ls "$OUT/apk" | wc -l) 个 apk"
+          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
+                   luci-app-ssr-plus luci-app-homeproxy luci-app-daeuniverse luci-app-honk ; do
+            ls "$OUT/apk" | grep -q "^${p}_" && echo "  OK $p" || echo "::warning::缺少 $p 的 apk"
+          done
+
+          {
+            echo "ponwrt commit: $(git -C /tmp/pw rev-parse --short HEAD)"
+            echo "kernel: $(grep -m1 'LINUX_VERSION-6.18' include/kernel-version.mk | cut -d= -f2 | tr -d ' ')"
+            echo "arch: $(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES' .config | cut -d= -f2 | tr -d '\"')"
+            echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > "$OUT/build-info.txt"
+          cp /tmp/failed.txt "$OUT/failed.txt" 2>/dev/null || true
+          cp /tmp/log-*.txt "$OUT/" 2>/dev/null || true
+
+          cat > "$OUT/install.sh" <<'EOS'
+          #!/bin/sh
+          # 代理面板合集安装脚本（apk 体系，只能装在相同内核的固件上）
+          set -e
+          DIR=$(cd "$(dirname "$0")" && pwd)
+          APKDIR="$DIR/apk"
+          KVER=$(uname -r)
+          EXPECT=""
+          [ -f "$DIR/build-info.txt" ] && EXPECT=$(sed -n 's/^kernel: *//p' "$DIR/build-info.txt" | head -1)
+
+          echo "当前内核：$KVER    包目录：$APKDIR"
+          echo "打包内核：${EXPECT:-未知}"
+          if [ -n "$EXPECT" ] && [ "$KVER" != "$EXPECT" ] && [ "$FORCE" != "1" ]; then
+            echo
+            echo "内核不一致：kmod-* 是按 $EXPECT 编的，装进去会和系统内核冲突或无法加载。"
+            echo "把固件换成同内核版本再装；硬要试就 FORCE=1 sh install.sh"
+            exit 1
+          fi
+          command -v apk >/dev/null 2>&1 || { echo "这台设备不是 apk 包管理器"; exit 1; }
+
+          PANELS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
+          luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box luci-app-daeuniverse luci-app-honk"
+
+          echo
+          echo "== 预演（不动系统，只看会不会冲突）"
+          apk add --simulate --allow-untrusted --repository "$APKDIR" $PANELS || true
+
+          printf "继续安装？[y/N] "
+          read -r ans
+          [ "$ans" = "y" ] || [ "$ans" = "Y" ] || { echo "已取消"; exit 0; }
+
+          echo "== 开始安装"
+          apk add --allow-untrusted --repository "$APKDIR" $PANELS
+          /etc/init.d/rpcd restart 2>/dev/null || true
+          /etc/init.d/uhttpd restart 2>/dev/null || true
+          echo "装完了，重新登录 LuCI 就能看到这些面板。"
+          echo "同一时间只启用一个代理核心，别让 PassWall 和 OpenClash 抢 53/路由规则。"
+          EOS
+          sed -i 's/^          //' "$OUT/install.sh"; chmod +x "$OUT/install.sh"
+
+          cat > "$OUT/README.md" <<'EOS'
+          # 代理面板 apk 合集（airoha / aarch64_cortex-a53）
+
+          一份流水线编出来的九个面板，全部是中文（`luci-i18n-*-zh-cn` 一起打包）：
+
+          | 面板 | 后端 |
+          | --- | --- |
+          | PassWall / PassWall2 | xray-core、sing-box、hysteria 等 |
+          | OpenClash | mihomo（clash.meta） |
+          | Nikki | mihomo + nftables |
+          | SSR Plus+ | xray-core、chinadns-ng 等 |
+          | HomeProxy | sing-box |
+          | sing-box 面板 | sing-box |
+          | 大鹅 dae（luci-app-daeuniverse） | dae（eBPF） |
+          | honk | honk |
+
+          ## 装法
+
+          ```
+          unzip proxy-apks-*.zip
+          cd proxy-apks
+          sh install.sh
+          ```
+
+          脚本先比 `uname -r` 和 `build-info.txt` 的内核版本，不一致就拒绝（kmod 会不匹配）；确认后 `apk add` 这九个面板，依赖从本地仓库一起拉。
+
+          ## 注意
+
+          - 九个面板装全了会互相抢 `nftables` 规则和 53 端口，实际用只能开一个。
+          - `dae` / `honk` 是 eBPF，需要内核开 BTF；本包按 airoha 6.18 编，其他内核别混装。
+          - `failed.txt` 里列的是这轮没编过的包，日志在同目录 `log-*.txt`。
+          EOS
+          sed -i 's/^          //' "$OUT/README.md"
+
+          HOSTAPK=$(find staging_dir -type f -name apk -perm -u+x 2>/dev/null | head -1)
+          if [ -n "$HOSTAPK" ]; then
+            ARCH=$(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES' .config | cut -d= -f2 | tr -d '"')
+            "$HOSTAPK" index --rewrite-arch "$ARCH" -o "$OUT/apk/APKINDEX.tar.gz" "$OUT/apk"/*.apk \
+              || echo "::warning::APKINDEX 生成失败，install.sh 会退化成单包安装"
+          fi
+
+          KV=$(grep -m1 'LINUX_VERSION-6.18' include/kernel-version.mk | cut -d= -f2 | tr -d ' ')
+          cd /tmp/out
+          zip -qr "/tmp/proxy-apks-${{ env.TARGET }}-${KV}.zip" proxy-apks
+          tar -czf "/tmp/proxy-apks-${{ env.TARGET }}-${KV}.tar.gz" proxy-apks
+          ls -lh /tmp/proxy-apks-*
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd /tmp/pw
+          KV=$(grep -m1 'LINUX_VERSION-6.18' include/kernel-version.mk | cut -d= -f2 | tr -d ' ')
+          TAG="proxy-apks-${{ env.TARGET }}-${KV}"
+          NOTES=/tmp/notes.md
+          {
+            cat /tmp/out/proxy-apks/build-info.txt
+            echo "apk 数量：$(ls /tmp/out/proxy-apks/apk/*.apk | wc -l)"
+            echo
+            echo "没编过的包："
+            cat /tmp/failed.txt 2>/dev/null || echo "（无）"
+          } > "$NOTES"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" /tmp/proxy-apks-*.zip /tmp/proxy-apks-*.tar.gz --clobber
+            gh release edit "$TAG" --notes-file "$NOTES" --latest
+          else
+            gh release create "$TAG" /tmp/proxy-apks-*.zip /tmp/proxy-apks-*.tar.gz \
+              --title "代理面板 ${{ env.TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest
+          fi
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: proxy-apks-${{ env.TARGET }}
+          path: |
+            /tmp/proxy-apks-*.zip
+            /tmp/proxy-apks-*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
