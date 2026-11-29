@@ -13,11 +13,16 @@ Actions → `Build proxy LuCI packages (apk / airoha)` → Run workflow。
 
 | 输入 | 说明 |
 | --- | --- |
-| `ponwrt_ref` | 默认 `master`；**要和设备固件同一提交**，否则 kmod 内核版本对不上，装上去会拒绝或加载失败 |
+| `ponwrt_ref` | 默认 `master`；**内核版本必须和固件一致**（kmod 依赖 `kernel (= 6.18.60~vermagic)`），不同就用固件那次的提交 |
 | `target` | `an7581` / `an7583` |
 | `skip_kernel` | 只编用户态包、跳过内核（kmod 会缺，仅调试用） |
 
 产物：`proxy-apks-<target>-<内核版本>.zip` / `.tar.gz`，内含 `apk/`、`install.sh`、`README.md`、`failed.txt`（这轮没编过的包）和每个包的编译日志。
+
+## 和硬件卸载固件的关系
+
+- kmod 的依赖是 `kernel (= 6.18.60~<vermagic>)`，vermagic 只看内核配置里的 SMP / PREEMPT / MODULE_UNLOAD 这几位，不随 airoha 补丁变。所以只要 `ponwrt_ref` 与固件同一版本内核、配置同样用 `configs/an7581.config`，这里编出来的 kmod 能装进去。
+- **功能上会打架**：模式 B 的桥接硬件卸载（`nft_bridge_offload=1`）把已建立的 L2 流转交给 PPE，绕过 netfilter；而 PassWall / OpenClash / HomeProxy 都靠 nftables 的 TPROXY 劫持。两者同时开，代理可能一句话都看不到。真要用代理，先把 `nft_bridge_offload` 写 0 再 `firewall restart`，或者只在非桥接的三层路由路径上跑代理。
 
 ## 约定
 
