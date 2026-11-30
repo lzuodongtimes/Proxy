@@ -16,6 +16,9 @@ on:
         type: boolean
         required: false
         default: false
+  push:
+    paths:
+      - '.github/workflows/build-proxy.yml'
   schedule:
     - cron: '0 20 * * 0'
 
@@ -319,9 +322,11 @@ jobs:
       - name: Publish to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # gh 默认从当前目录的 git remote 推断仓库；原实现 cd 到了 /tmp/pw（pbs05/ponwrt），
+          # 于是它去动上游仓库的 release，token 无权限 → HTTP 403。这里显式钉死本仓库。
+          GH_REPO: ${{ github.repository }}
         run: |
-          cd /tmp/pw
-          KV=$(grep -m1 'LINUX_VERSION-6.18' include/kernel-version.mk | cut -d= -f2 | tr -d ' ')
+          KV=$(grep -m1 'LINUX_VERSION-6.18' /tmp/pw/include/kernel-version.mk | cut -d= -f2 | tr -d ' ')
           TAG="proxy-apks-${{ env.TARGET }}-${KV}"
           NOTES=/tmp/notes.md
           {
@@ -331,12 +336,13 @@ jobs:
             echo "没编过的包："
             cat /tmp/failed.txt 2>/dev/null || echo "（无）"
           } > "$NOTES"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" /tmp/proxy-apks-*.zip /tmp/proxy-apks-*.tar.gz --clobber
-            gh release edit "$TAG" --notes-file "$NOTES" --latest
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" /tmp/proxy-apks-*.zip /tmp/proxy-apks-*.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes-file "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" /tmp/proxy-apks-*.zip /tmp/proxy-apks-*.tar.gz \
-              --title "代理面板 ${{ env.TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest
+              --title "代理面板 ${{ env.TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest \
+              --repo "$GITHUB_REPOSITORY"
           fi
 
       - name: Upload bundle
