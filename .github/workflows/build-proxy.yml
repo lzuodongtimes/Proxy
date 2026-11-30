@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 360
     env:
       PONWRT_REF: ${{ inputs.ponwrt_ref || 'master' }}
-      TARGET: ${{ inputs.target || 'an7581' }}
+      FW_TARGET: ${{ inputs.target || 'an7581' }}
 
     steps:
       - name: Free up disk space
@@ -80,6 +80,30 @@ jobs:
           git -C /tmp/pw tag -f v0.0.0-build >/dev/null 2>&1 || true
           echo "ponwrt HEAD: $(git -C /tmp/pw rev-parse --short HEAD)"
 
+      - name: Harden libffi InstallDev (fficonfig.h copy must never break the build)
+        run: |
+          cd /tmp/pw
+          python3 - <<'PY'
+          p = "package/libs/libffi/Makefile"
+          lines = open(p).read().splitlines(True)
+          hit = None
+          for i, l in enumerate(lines):
+              if "GNU_TARGET_NAME)*/fficonfig.h" in l:
+                  hit = i
+                  break
+          if hit is None:
+              print("libffi InstallDev 里没有 fficonfig.h 拷贝行，跳过")
+          else:
+              assert "$(CP)" in lines[hit-1], lines[hit-1]
+              repl = "\tsh -c 'cp -fpR \"$(PKG_BUILD_DIR)\"/*/fficonfig.h \"$(1)/usr/include/\" 2>/dev/null || true'\n"
+              lines[hit-1:hit+2] = [repl]
+              open(p, "w").write("".join(lines))
+              print("已把硬编码的 $(GNU_TARGET_NAME)* 拷贝改成容错 glob")
+          PY
+          echo "--- 加固后的 libffi InstallDev"
+          sed -n '/InstallDev/,+24p' package/libs/libffi/Makefile | grep -n "fficonfig" || true
+          grep -q "2>/dev/null || true" package/libs/libffi/Makefile || { echo "::error::libffi 加固没生效"; exit 1; }
+
       - name: Add third-party feeds
         run: |
           cd /tmp/pw
@@ -106,7 +130,7 @@ jobs:
       - name: Configure target
         run: |
           cd /tmp/pw
-          cp "configs/${{ env.TARGET }}.config" .config
+          cp "configs/${{ env.FW_TARGET }}.config" .config
 
           enable() {
             key="CONFIG_PACKAGE_$1"
@@ -270,7 +294,7 @@ jobs:
           echo "装完了，重新登录 LuCI 就能看到这些面板。"
           echo "同一时间只启用一个代理核心，别让 PassWall 和 OpenClash 抢 53/路由规则。"
           EOS
-          sed -i 's/^          //' "$OUT/install.sh"; chmod +x "$OUT/install.sh"
+          chmod +x "$OUT/install.sh"
 
           cat > "$OUT/README.md" <<'EOS'
           # 代理面板 apk 合集（airoha / aarch64_cortex-a53）
@@ -304,7 +328,6 @@ jobs:
           - `dae` / `honk` 是 eBPF，需要内核开 BTF；本包按 airoha 6.18 编，其他内核别混装。
           - `failed.txt` 里列的是这轮没编过的包，日志在同目录 `log-*.txt`。
           EOS
-          sed -i 's/^          //' "$OUT/README.md"
 
           HOSTAPK=$(find staging_dir -type f -name apk -perm -u+x 2>/dev/null | head -1)
           if [ -n "$HOSTAPK" ]; then
@@ -315,8 +338,8 @@ jobs:
 
           KV=$(grep -m1 'LINUX_VERSION-6.18' include/kernel-version.mk | cut -d= -f2 | tr -d ' ')
           cd /tmp/out
-          zip -qr "/tmp/proxy-apks-${{ env.TARGET }}-${KV}.zip" proxy-apks
-          tar -czf "/tmp/proxy-apks-${{ env.TARGET }}-${KV}.tar.gz" proxy-apks
+          zip -qr "/tmp/proxy-apks-${{ env.FW_TARGET }}-${KV}.zip" proxy-apks
+          tar -czf "/tmp/proxy-apks-${{ env.FW_TARGET }}-${KV}.tar.gz" proxy-apks
           ls -lh /tmp/proxy-apks-*
 
       - name: Publish to GitHub Release
@@ -327,7 +350,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           KV=$(grep -m1 'LINUX_VERSION-6.18' /tmp/pw/include/kernel-version.mk | cut -d= -f2 | tr -d ' ')
-          TAG="proxy-apks-${{ env.TARGET }}-${KV}"
+          TAG="proxy-apks-${{ env.FW_TARGET }}-${KV}"
           NOTES=/tmp/notes.md
           {
             cat /tmp/out/proxy-apks/build-info.txt
@@ -341,14 +364,14 @@ jobs:
             gh release edit "$TAG" --notes-file "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" /tmp/proxy-apks-*.zip /tmp/proxy-apks-*.tar.gz \
-              --title "代理面板 ${{ env.TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest \
+              --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest \
               --repo "$GITHUB_REPOSITORY"
           fi
 
       - name: Upload bundle
         uses: actions/upload-artifact@v4
         with:
-          name: proxy-apks-${{ env.TARGET }}
+          name: proxy-apks-${{ env.FW_TARGET }}
           path: |
             /tmp/proxy-apks-*.zip
             /tmp/proxy-apks-*.tar.gz
