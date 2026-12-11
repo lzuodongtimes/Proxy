@@ -110,27 +110,20 @@ jobs:
           # kenzok8/small：passwall / passwall2 / openclash / ssr-plus / nikki 的 LuCI 与全部内核二进制
           grep -q "src-git small" feeds.conf.default \
             || echo "src-git small https://github.com/kenzok8/small.git" >> feeds.conf.default
-          # 大鹅 dae 与 honk（带 LuCI 中文包）
-          grep -q "src-git daeuniverse" feeds.conf.default \
-            || echo "src-git daeuniverse https://github.com/QiuSimons/luci-app-daeuniverse.git" >> feeds.conf.default
           # sing-box 中文 LuCI 面板
           grep -q "src-git singboxui" feeds.conf.default \
             || echo "src-git singboxui https://github.com/lauyv/luci-app-sing-box.git" >> feeds.conf.default
           ./scripts/feeds update -a
-          # dae/honk 统一取 daeuniverse 那份，避免和 kenzok8 里的同名包打架
-          rm -rf feeds/small/dae feeds/small/honk
           ./scripts/feeds install -a
-          # daeuniverse feed 是嵌套子目录布局（dae/ honk/ luci-app-daeuniverse/），
           # sing-box feed 是根目录 Makefile 布局；install -a 偶尔漏链，这里显式补链一遍。
-          ./scripts/feeds install -f honk dae luci-app-daeuniverse luci-app-honk luci-app-sing-box 2>/dev/null || true
+          ./scripts/feeds install -f luci-app-sing-box 2>/dev/null || true
           echo "--- 关键包是否落地"
           for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-                   luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box luci-app-daeuniverse \
-                   luci-app-honk dae honk xray-core sing-box mihomo; do
+                   luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box \
+                   xray-core sing-box mihomo; do
             ls -d package/feeds/*/"$p" 2>/dev/null | head -1 || echo "  MISSING $p"
           done
-          echo "--- daeuniverse / singboxui feed 实际登记的包名（排查根目录/嵌套布局漏链）"
-          ls -1 package/feeds/daeuniverse/ 2>/dev/null || echo "  (daeuniverse feed 未落地)"
+          echo "--- singboxui feed 实际登记的包名（排查根目录布局漏链）"
           ls -1 package/feeds/singboxui/ 2>/dev/null || echo "  (singboxui feed 未落地)"
 
       - name: Configure target
@@ -156,15 +149,13 @@ jobs:
             luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn \
             luci-app-homeproxy luci-i18n-homeproxy-zh-cn \
             luci-app-sing-box \
-            luci-app-daeuniverse luci-i18n-daeuniverse-zh-cn \
-            luci-app-honk luci-i18n-honk-zh-cn \
-            dae honk nikki mihomo sing-box xray-core ; do
+            nikki mihomo sing-box xray-core ; do
             enable "$p"
           done
 
           make defconfig
           echo "=== 实际落进 .config 的"
-          grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|ssr-plus|homeproxy|sing-box|daeuniverse|honk)|dae|honk|nikki|mihomo|sing-box|xray-core)$" .config || true
+          grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|ssr-plus|homeproxy|sing-box)|nikki|mihomo|sing-box|xray-core)$" .config || true
           echo "=== 中文语言包"
           grep -E "^CONFIG_PACKAGE_luci-i18n-.*-zh-cn=y" .config || echo "  (无)"
           grep -E "^CONFIG_TARGET_(BOARD|ARCH_PACKAGES)|^CONFIG_USE_APK" .config
@@ -255,16 +246,14 @@ jobs:
             fi
           }
 
-          # 中文界面 + 九个面板
+          # 中文界面 + 七个面板
           for p in luci-app-passwall luci-i18n-passwall-zh-cn \
                    luci-app-passwall2 luci-i18n-passwall2-zh-cn \
                    luci-app-openclash luci-i18n-openclash-zh-cn \
                    luci-app-nikki luci-i18n-nikki-zh-cn \
                    luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn \
                    luci-app-homeproxy luci-i18n-homeproxy-zh-cn \
-                   luci-app-sing-box \
-                   luci-app-daeuniverse luci-i18n-daeuniverse-zh-cn \
-                   luci-app-honk luci-i18n-honk-zh-cn ; do
+                   luci-app-sing-box ; do
             build_one "$p"
           done
 
@@ -273,14 +262,13 @@ jobs:
                    shadowsocksr-libev chinadns-ng dns2socks microsocks naiveproxy \
                    shadow-tls simple-obfs v2ray-plugin tuic-client \
                    v2ray-geodata v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml \
-                   dae honk nikki lua libuci-lua luci-compat luci-lib-jsonc \
+                   nikki lua libuci-lua luci-compat luci-lib-jsonc \
                    luasocket luci-lib-nixio \
                    ip-full dnsmasq-full coreutils coreutils-base64 coreutils-nohup \
                    coreutils-timeout resolveip unzip flock ca-bundle bash ruby ruby-yaml \
                    jshn cgi-io jsonfilter sqlite3-cli usign yq \
-                   ucode-mod-digest ucode-mod-math ucode-mod-uloop luci-lib-daeuniverse \
-                   kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy \
-                   kmod-nft-queue kmod-sched-core kmod-sched-bpf kmod-veth ; do
+                   ucode-mod-digest ucode-mod-math ucode-mod-uloop \
+                   kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy ; do
             build_one "$p"
           done
 
@@ -297,7 +285,7 @@ jobs:
           # apk 包名-版本之间是短横分隔（luci-app-passwall-26.12.1-r1.apk），
           # 老的下划线正则 ^包名_ 一个都匹配不上，会把已出包的面板全误报成缺失。
           for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-                   luci-app-ssr-plus luci-app-homeproxy luci-app-daeuniverse luci-app-honk ; do
+                   luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box ; do
             ls "$OUT/apk" | grep -qE "^${p}[-_]" && echo "  OK $p" || echo "::warning::缺少 $p 的 apk"
           done
 
@@ -307,7 +295,7 @@ jobs:
             echo "arch: $(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES' .config | cut -d= -f2 | tr -d '\"')"
             echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > "$OUT/build-info.txt"
-          cp /tmp/failed.txt "$OUT/failed.txt" 2>/dev/null || true
+          cp /tmp/failed.txt "$OUT/" 2>/dev/null || true
           cp /tmp/log-*.txt "$OUT/" 2>/dev/null || true
 
           cat > "$OUT/install.sh" <<'EOS'
@@ -334,7 +322,7 @@ jobs:
           command -v apk >/dev/null 2>&1 || { echo "这台设备不是 apk 包管理器"; exit 1; }
 
           PANELS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-          luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box luci-app-daeuniverse luci-app-honk"
+          luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box"
 
           echo
           echo "== 预演（不动系统，只看会不会冲突）"
@@ -356,7 +344,7 @@ jobs:
           cat > "$OUT/README.md" <<'EOS'
           # 代理面板 apk 合集（airoha / aarch64_cortex-a53）
 
-          一份流水线编出来的九个面板，全部是中文（`luci-i18n-*-zh-cn` 一起打包）：
+          一份流水线编出来的七个面板，全部是中文（`luci-i18n-*-zh-cn` 一起打包）：
 
           | 面板 | 后端 |
           | --- | --- |
@@ -366,8 +354,6 @@ jobs:
           | SSR Plus+ | xray-core、chinadns-ng 等 |
           | HomeProxy | sing-box |
           | sing-box 面板 | sing-box |
-          | 大鹅 dae（luci-app-daeuniverse） | dae（eBPF） |
-          | honk | honk |
 
           ## 装法
 
@@ -378,12 +364,12 @@ jobs:
           sh install.sh
           ```
 
-          脚本先比 `uname -r` 和 `build-info.txt` 的内核版本，不一致就拒绝（kmod 会不匹配）；确认后 `apk add` 这九个面板，依赖从本地目录一起拉。
+          脚本先比 `uname -r` 和 `build-info.txt` 的内核版本，不一致就拒绝（kmod 会不匹配）；确认后 `apk add` 这七个面板，依赖从本地目录一起拉。
 
           ## 注意
 
-          - 九个面板装全了会互相抢 `nftables` 规则和 53 端口，实际用只能开一个。
-          - `dae` / `honk` 是 eBPF，需要内核开 BTF；本包按 airoha 6.18 编，其他内核别混装。
+          - 七个面板装全了会互相抢 `nftables` 规则和 53 端口，实际用只能开一个。
+          - 本包按 airoha 6.18 编，其他内核别混装。
           - `failed.txt` 里列的是这轮没编过的包，日志在 workflow artifact 的 `log-*.txt`。
           EOS
 
