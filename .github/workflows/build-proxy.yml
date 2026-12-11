@@ -120,12 +120,18 @@ jobs:
           # dae/honk 统一取 daeuniverse 那份，避免和 kenzok8 里的同名包打架
           rm -rf feeds/small/dae feeds/small/honk
           ./scripts/feeds install -a
+          # daeuniverse feed 是嵌套子目录布局（dae/ honk/ luci-app-daeuniverse/），
+          # sing-box feed 是根目录 Makefile 布局；install -a 偶尔漏链，这里显式补链一遍。
+          ./scripts/feeds install -f honk dae luci-app-daeuniverse luci-app-honk luci-app-sing-box 2>/dev/null || true
           echo "--- 关键包是否落地"
           for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
                    luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box luci-app-daeuniverse \
                    luci-app-honk dae honk xray-core sing-box mihomo; do
             ls -d package/feeds/*/"$p" 2>/dev/null | head -1 || echo "  MISSING $p"
           done
+          echo "--- daeuniverse / singboxui feed 实际登记的包名（排查根目录/嵌套布局漏链）"
+          ls -1 package/feeds/daeuniverse/ 2>/dev/null || echo "  (daeuniverse feed 未落地)"
+          ls -1 package/feeds/singboxui/ 2>/dev/null || echo "  (singboxui feed 未落地)"
 
       - name: Configure target
         run: |
@@ -217,7 +223,7 @@ jobs:
           fi
           case "$KV" in
             ''|*[!0-9A-Za-z._-]*)
-              echo "::error::内核版本解析失败（KV='$KV'），拒绝继续打包发布"
+              echo "::error::内核版本解析失败（KV='$KV'），拒绝继续打包"
               exit 1
               ;;
           esac
@@ -272,7 +278,7 @@ jobs:
                    ip-full dnsmasq-full coreutils coreutils-base64 coreutils-nohup \
                    coreutils-timeout resolveip unzip flock ca-bundle bash ruby ruby-yaml \
                    jshn cgi-io jsonfilter sqlite3-cli usign yq \
-                   ucode-mod-digest ucode-mod-math ucode-mod-uloop luci-lib-daeuniverse \
+                   ucode-mod-digest ucode-mod-math ucode-mod-math ucode-mod-uloop luci-lib-daeuniverse \
                    kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy \
                    kmod-nft-queue kmod-sched-core kmod-sched-bpf kmod-veth ; do
             build_one "$p"
@@ -288,9 +294,11 @@ jobs:
           rm -rf "$OUT"; mkdir -p "$OUT/apk"
           find bin/packages -name '*.apk' -exec cp -n {} "$OUT/apk/" \;
           echo "收集到 $(ls "$OUT/apk" | wc -l) 个 apk"
+          # apk 包名-版本之间是短横分隔（luci-app-passwall-26.12.1-r1.apk），
+          # 老的下划线正则 ^包名_ 一个都匹配不上，会把已出包的面板全误报成缺失。
           for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
                    luci-app-ssr-plus luci-app-homeproxy luci-app-daeuniverse luci-app-honk ; do
-            ls "$OUT/apk" | grep -q "^${p}_" && echo "  OK $p" || echo "::warning::缺少 $p 的 apk"
+            ls "$OUT/apk" | grep -qE "^${p}[-_]" && echo "  OK $p" || echo "::warning::缺少 $p 的 apk"
           done
 
           {
@@ -380,7 +388,9 @@ jobs:
           HOSTAPK=$(find staging_dir -type f -name apk -perm -u+x 2>/dev/null | head -1)
           if [ -n "$HOSTAPK" ]; then
             ARCH=$(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES' .config | cut -d= -f2 | tr -d '"')
-            "$HOSTAPK" index --rewrite-arch "$ARCH" -o "$OUT/apk/APKINDEX.tar.gz" "$OUT/apk"/*.apk \
+            # 单独编出来的包没有固件签名密钥，host apk 默认校验签名会把每个包都判成
+            # UNTRUSTED、拒绝建索引；这里和 install.sh 一样放宽到允许未签名包。
+            "$HOSTAPK" --allow-untrusted index --rewrite-arch "$ARCH" -o "$OUT/apk/APKINDEX.tar.gz" "$OUT/apk"/*.apk \
               || echo "::warning::APKINDEX 生成失败，install.sh 会退化成单包安装"
           fi
 
