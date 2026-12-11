@@ -223,7 +223,7 @@ jobs:
           fi
           case "$KV" in
             ''|*[!0-9A-Za-z._-]*)
-              echo "::error::内核版本解析失败（KV='$KV'），拒绝继续打包"
+              echo "::error::内核版本解析失败（KV='$KV'），拒绝继续打包发布"
               exit 1
               ;;
           esac
@@ -278,7 +278,7 @@ jobs:
                    ip-full dnsmasq-full coreutils coreutils-base64 coreutils-nohup \
                    coreutils-timeout resolveip unzip flock ca-bundle bash ruby ruby-yaml \
                    jshn cgi-io jsonfilter sqlite3-cli usign yq \
-                   ucode-mod-digest ucode-mod-math ucode-mod-math ucode-mod-uloop luci-lib-daeuniverse \
+                   ucode-mod-digest ucode-mod-math ucode-mod-uloop luci-lib-daeuniverse \
                    kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy \
                    kmod-nft-queue kmod-sched-core kmod-sched-bpf kmod-veth ; do
             build_one "$p"
