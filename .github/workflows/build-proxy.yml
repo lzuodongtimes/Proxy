@@ -316,6 +316,7 @@ jobs:
           set -e
           DIR=$(cd "$(dirname "$0")" && pwd)
           APKDIR="$DIR/apk"
+          [ -d "$APKDIR" ] || APKDIR="$DIR"
           KVER=$(uname -r)
           EXPECT=""
           if [ -f "$DIR/build-info.txt" ]; then
@@ -370,19 +371,20 @@ jobs:
 
           ## 装法
 
+          每个 apk 都是独立资产，按需下载；把要用的 `.apk` 和 `install.sh` 放到同一目录
+          （apk 也可以放进该目录下的 `apk/` 子目录），然后：
+
           ```
-          unzip proxy-apks-*.zip
-          cd proxy-apks
           sh install.sh
           ```
 
-          脚本先比 `uname -r` 和 `build-info.txt` 的内核版本，不一致就拒绝（kmod 会不匹配）；确认后 `apk add` 这九个面板，依赖从本地仓库一起拉。
+          脚本先比 `uname -r` 和 `build-info.txt` 的内核版本，不一致就拒绝（kmod 会不匹配）；确认后 `apk add` 这九个面板，依赖从本地目录一起拉。
 
           ## 注意
 
           - 九个面板装全了会互相抢 `nftables` 规则和 53 端口，实际用只能开一个。
           - `dae` / `honk` 是 eBPF，需要内核开 BTF；本包按 airoha 6.18 编，其他内核别混装。
-          - `failed.txt` 里列的是这轮没编过的包，日志在同目录 `log-*.txt`。
+          - `failed.txt` 里列的是这轮没编过的包，日志在 workflow artifact 的 `log-*.txt`。
           EOS
 
           HOSTAPK=$(find staging_dir -type f -name apk -perm -u+x 2>/dev/null | head -1)
@@ -394,18 +396,15 @@ jobs:
               || echo "::warning::APKINDEX 生成失败，install.sh 会退化成单包安装"
           fi
 
-          cd /tmp/out
-          zip -qr "/tmp/proxy-apks-${{ env.FW_TARGET }}-${KV}.zip" proxy-apks
-          tar -czf "/tmp/proxy-apks-${{ env.FW_TARGET }}-${KV}.tar.gz" proxy-apks
-          ls -lh /tmp/proxy-apks-*
+          # 不再打 zip/tar.gz 整包：release 直接逐个挂独立 apk，按需下载。
+          echo "=== 待发布的独立 apk（$(ls "$OUT/apk"/*.apk | wc -l) 个）"
+          ls -lh "$OUT/apk"
 
-      - name: Upload bundle
+      - name: Upload apks (workflow artifact)
         uses: actions/upload-artifact@v4
         with:
           name: proxy-apks-${{ env.FW_TARGET }}
-          path: |
-            /tmp/proxy-apks-*.zip
-            /tmp/proxy-apks-*.tar.gz
+          path: /tmp/out/proxy-apks
           if-no-files-found: error
           retention-days: 14
 
@@ -429,18 +428,34 @@ jobs:
               ;;
           esac
           NOTES=/tmp/notes.md
+          APK_DIR=/tmp/out/proxy-apks/apk
+          ROOT_DIR=/tmp/out/proxy-apks
           {
-            cat /tmp/out/proxy-apks/build-info.txt
-            echo "apk 数量：$(ls /tmp/out/proxy-apks/apk/*.apk | wc -l)"
+            cat "$ROOT_DIR/build-info.txt"
+            echo "apk 数量：$(ls "$APK_DIR"/*.apk | wc -l)"
             echo
             echo "没编过的包："
             cat /tmp/failed.txt 2>/dev/null || echo "（无）"
           } > "$NOTES"
+
+          # 逐个收集要发布的独立资产：每个 apk 单独一个文件，另附索引与说明小文件。
+          FILES=()
+          for f in "$APK_DIR"/*.apk; do [ -f "$f" ] && FILES+=("$f"); done
+          [ -f "$APK_DIR/APKINDEX.tar.gz" ] && FILES+=("$APK_DIR/APKINDEX.tar.gz")
+          for f in install.sh README.md build-info.txt failed.txt; do
+            [ -f "$ROOT_DIR/$f" ] && FILES+=("$ROOT_DIR/$f")
+          done
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "::error::没有可发布的 apk，拒绝发布"
+            exit 1
+          fi
+          echo "发布 ${#FILES[@]} 个独立资产（不打整包）"
+
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" /tmp/proxy-apks-*.zip /tmp/proxy-apks-*.tar.gz --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes-file "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" /tmp/proxy-apks-*.zip /tmp/proxy-apks-*.tar.gz \
+            gh release create "$TAG" "${FILES[@]}" \
               --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest \
               --repo "$GITHUB_REPOSITORY"
           fi
