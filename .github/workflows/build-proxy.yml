@@ -178,6 +178,52 @@ jobs:
             make -j1 target/linux/compile V=sc
           fi
 
+      - name: Resolve kernel version (tag and build-info must carry the real kernel)
+        run: |
+          cd /tmp/pw
+          # 上游 2025-04 起（ponwrt 提交 8865dade）把内核版本定义从 include/kernel-version.mk
+          # 搬到了 target/linux/generic/kernel-<x>，旧写法
+          #   grep -m1 'LINUX_VERSION-6.18' include/kernel-version.mk
+          # 永远抓不到，KV 为空，tag 就成了 proxy-apks-<target>- 这种畸形名，
+          # gh release create 直接 HTTP 422 tag_name is not well-formed。
+          KV=""
+          # ① 最可靠：真正编出来的内核目录名（linux-6.18.60，且目录里有 Makefile）
+          for d in build_dir/target-*/linux-*/linux-[0-9]*.[0-9]*.[0-9]* ; do
+            if [ -d "$d" ] && [ -f "$d/Makefile" ]; then
+              KV=$(basename "$d")
+              KV=${KV#linux-}
+              break
+            fi
+          done
+          # ② 退路：generic 版本文件（LINUX_VERSION-6.18 = .60 → 6.18.60）
+          if [ -z "$KV" ]; then
+            for f in target/linux/generic/kernel-[0-9]* ; do
+              if [ -f "$f" ]; then
+                KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1; s=$2; gsub(/[ \t]/,"",v); gsub(/[ \t]/,"",s); sub(/^LINUX_VERSION-/,"",v); printf "%s%s", v, s; exit}' "$f")
+                if [ -n "$KV" ]; then break; fi
+              fi
+            done
+          fi
+          # ③ 再退路：内核源码 Makefile 的 VERSION/PATCHLEVEL/SUBLEVEL
+          if [ -z "$KV" ]; then
+            for m in build_dir/target-*/linux-*/linux-[0-9]*/Makefile ; do
+              if [ -f "$m" ]; then
+                V=$(sed -n 's/^VERSION = //p' "$m" | head -1)
+                P=$(sed -n 's/^PATCHLEVEL = //p' "$m" | head -1)
+                S=$(sed -n 's/^SUBLEVEL = //p' "$m" | head -1)
+                if [ -n "$V" ] && [ -n "$P" ]; then KV="$V.$P.$S"; break; fi
+              fi
+            done
+          fi
+          case "$KV" in
+            ''|*[!0-9A-Za-z._-]*)
+              echo "::error::内核版本解析失败（KV='$KV'），拒绝继续打包发布"
+              exit 1
+              ;;
+          esac
+          echo "KV=$KV" >> "$GITHUB_ENV"
+          echo "解析到内核版本：$KV"
+
       - name: Build proxy packages
         run: |
           cd /tmp/pw
@@ -249,7 +295,7 @@ jobs:
 
           {
             echo "ponwrt commit: $(git -C /tmp/pw rev-parse --short HEAD)"
-            echo "kernel: $(grep -m1 'LINUX_VERSION-6.18' include/kernel-version.mk | cut -d= -f2 | tr -d ' ')"
+            echo "kernel: ${KV}"
             echo "arch: $(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES' .config | cut -d= -f2 | tr -d '\"')"
             echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > "$OUT/build-info.txt"
@@ -264,7 +310,9 @@ jobs:
           APKDIR="$DIR/apk"
           KVER=$(uname -r)
           EXPECT=""
-          [ -f "$DIR/build-info.txt" ] && EXPECT=$(sed -n 's/^kernel: *//p' "$DIR/build-info.txt" | head -1)
+          if [ -f "$DIR/build-info.txt" ]; then
+            EXPECT=$(sed -n 's/^kernel: *//p' "$DIR/build-info.txt" | head -1)
+          fi
 
           echo "当前内核：$KVER    包目录：$APKDIR"
           echo "打包内核：${EXPECT:-未知}"
@@ -336,11 +384,20 @@ jobs:
               || echo "::warning::APKINDEX 生成失败，install.sh 会退化成单包安装"
           fi
 
-          KV=$(grep -m1 'LINUX_VERSION-6.18' include/kernel-version.mk | cut -d= -f2 | tr -d ' ')
           cd /tmp/out
           zip -qr "/tmp/proxy-apks-${{ env.FW_TARGET }}-${KV}.zip" proxy-apks
           tar -czf "/tmp/proxy-apks-${{ env.FW_TARGET }}-${KV}.tar.gz" proxy-apks
           ls -lh /tmp/proxy-apks-*
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: proxy-apks-${{ env.FW_TARGET }}
+          path: |
+            /tmp/proxy-apks-*.zip
+            /tmp/proxy-apks-*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Publish to GitHub Release
         env:
@@ -349,8 +406,18 @@ jobs:
           # 于是它去动上游仓库的 release，token 无权限 → HTTP 403。这里显式钉死本仓库。
           GH_REPO: ${{ github.repository }}
         run: |
-          KV=$(grep -m1 'LINUX_VERSION-6.18' /tmp/pw/include/kernel-version.mk | cut -d= -f2 | tr -d ' ')
           TAG="proxy-apks-${{ env.FW_TARGET }}-${KV}"
+          # 发布前先验一遍 tag：宁可在这里失败并给出明确原因，也不要让 gh 抛 422
+          if [ -z "${KV}" ]; then
+            echo "::error::KV 为空，tag 会变成 '$TAG'，拒绝发布"
+            exit 1
+          fi
+          case "$TAG" in
+            *[!0-9A-Za-z._-]*|*-)
+              echo "::error::非法 tag 名：'$TAG'（只允许字母数字 . _ -，且不能以 - 结尾）"
+              exit 1
+              ;;
+          esac
           NOTES=/tmp/notes.md
           {
             cat /tmp/out/proxy-apks/build-info.txt
@@ -367,13 +434,3 @@ jobs:
               --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest \
               --repo "$GITHUB_REPOSITORY"
           fi
-
-      - name: Upload bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: proxy-apks-${{ env.FW_TARGET }}
-          path: |
-            /tmp/proxy-apks-*.zip
-            /tmp/proxy-apks-*.tar.gz
-          if-no-files-found: error
-          retention-days: 14
