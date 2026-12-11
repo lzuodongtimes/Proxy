@@ -205,7 +205,7 @@ jobs:
           if [ -z "$KV" ]; then
             for f in target/linux/generic/kernel-[0-9]* ; do
               if [ -f "$f" ]; then
-                KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1; s=$2; gsub(/[ \t]/,"",v); gsub(/[ \t]/,"",s); sub(/^LINUX_VERSION-/,,"",v); printf "%s%s", v, s; exit}' "$f")
+                KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1; s=$2; gsub(/[ \t]/,"",v); gsub(/[ \t]/,"",s); sub(/^LINUX_VERSION-/,"",v); printf "%s%s", v, s; exit}' "$f")
                 if [ -n "$KV" ]; then break; fi
               fi
             done
