@@ -196,7 +196,7 @@ jobs:
           if [ -z "$KV" ]; then
             for f in target/linux/generic/kernel-[0-9]* ; do
               if [ -f "$f" ]; then
-                KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1; s=$2; gsub(/[ \t]/,"",v); gsub(/[ \t]/,"",s); sub(/^LINUX_VERSION-/,"",v); printf "%s%s", v, s; exit}' "$f")
+                KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1; s=$2; gsub(/[ \t]/,"",v); gsub(/[ \t]/,"",s); sub(/^LINUX_VERSION-/"",v); printf "%s%s", v, s; exit}' "$f")
                 if [ -n "$KV" ]; then break; fi
               fi
             done
@@ -226,14 +226,16 @@ jobs:
           cd /tmp/pw
           # 打包段前清可再生缓存，压低磁盘峰值。
           # 只删可重建的缓存/源码包，不碰 build_dir、staging_dir、bin，避免断链接。
-          echo "=== 打包段前磁盘占用"
-          df -h / /tmp || true
+          DIAG=/tmp/out/proxy-apks/diag
+          mkdir -p "$DIAG"
+          echo "=== 打包段前磁盘占用 ==="
+          { df -h / /tmp; echo; echo "nproc=$(nproc)"; } | tee "$DIAG/df-pre.txt"
           rm -rf /root/.cache/go-build 2>/dev/null || true
           rm -rf /root/.ccache 2>/dev/null || true
           find dl -type f \( -name '*.tar' -o -name '*.tar.xz' -o -name '*.tar.gz' \
             -o -name '*.tgz' -o -name '*.zip' -o -name '*.tar.zst' \) -delete 2>/dev/null || true
-          echo "=== 清缓存后磁盘占用"
-          df -h / /tmp || true
+          echo "=== 清缓存后磁盘占用 ==="
+          { df -h / /tmp; } | tee "$DIAG/df-post-clean.txt"
           : > /tmp/failed.txt
           build_one() {
             p="$1"
@@ -267,29 +269,43 @@ jobs:
             build_one "$p"
           done
 
-          # 各面板跑起来要用到的核心与依赖
-          for p in xray-core sing-box mihomo hysteria trojan-plus shadowsocks-rust \
-                   shadowsocksr-libev chinadns-ng dns2socks microsocks naiveproxy \
-                   shadow-tls simple-obfs v2ray-plugin tuic-client \
-                   v2ray-geodata v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml \
+          # 各面板跑起来要用到的核心与依赖。
+          # 以下可选后端在面板 Makefile 里是 INCLUDE_*=default n（不被硬选），旧成功轮也没编出，
+          # 且是 Go/C++ 编译大头、打包段磁盘峰值的主要来源，本轮先摘出显式编译列表；
+          # 等磁盘压力缓解后可按需回：hysteria、trojan-plus(+boost host)、naiveproxy、
+          # shadow-tls、tuic-client、v2ray-geodata。
+          for p in xray-core sing-box mihomo shadowsocks-rust \
+                   shadowsocksr-libev chinadns-ng dns2socks microsocks \
+                   simple-obfs v2ray-plugin \
+                   v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml \
                    nikki lua libuci-lua luci-compat luci-lib-jsonc \
                    luasocket luci-lib-nixio \
                    ip-full dnsmasq-full coreutils coreutils-base64 coreutils-nohup \
-                   coreutils-timeout resolveip unzip flock ca-bundle bash ruby ruby-yaml \
+                   coreutils-timeout resolveip unzip flock ca-bundle curl bash ruby ruby-yaml \
                    jshn cgi-io jsonfilter sqlite3-cli usign yq \
                    ucode-mod-digest ucode-mod-math ucode-mod-uloop \
                    kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy ; do
             build_one "$p"
           done
 
-          echo "=== 失败清单"
+          echo "=== 失败清单 ==="
           cat /tmp/failed.txt || true
+
+          # 兜底落盘诊断：即使后面 Collect/Upload 没跑到，artifact 里也要能看到磁盘占用、
+          # 内核磁盘告警和每个失败包的尾部日志，避免再出现“满盘但证据随过期 blob 丢失”。
+          { df -h / /tmp; echo; du -sh build_dir staging_dir bin dl 2>/dev/null; } > "$DIAG/df-final.txt" || true
+          dmesg 2>/dev/null | grep -iE 'no space|disk|ext4|blocked out of memory|killed process' | tail -50 > "$DIAG/dmesg.txt" || true
+          cp /tmp/failed.txt "$DIAG/" 2>/dev/null || true
+          cp /tmp/log-*.txt "$DIAG/" 2>/dev/null || true
+          echo "=== 诊断已落 $DIAG ==="
+          ls -lh "$DIAG" || true
 
       - name: Collect apks and write install docs
         run: |
           cd /tmp/pw
           OUT=/tmp/out/proxy-apks
-          rm -rf "$OUT"; mkdir -p "$OUT/apk"
+          # 只清 apk 子目录，保留打包步落盘的 diag 诊断目录。
+          rm -rf "$OUT/apk"; mkdir -p "$OUT/apk"
           find bin/packages -name '*.apk' -exec cp -n {} "$OUT/apk/" \;
           echo "收集到 $(ls "$OUT/apk" | wc -l) 个 apk"
           # apk 包名-版本之间是短横分隔（luci-app-passwall-26.12.1-r1.apk），
@@ -358,7 +374,7 @@ jobs:
 
           | 面板 | 后端 |
           | --- | --- |
-          | PassWall / PassWall2 | xray-core、sing-box、hysteria 等 |
+          | PassWall / PassWall2 | xray-core、sing-box 等 |
           | OpenClash | mihomo（clash.meta） |
           | Nikki | mihomo + nftables |
           | SSR Plus+ | xray-core、chinadns-ng 等 |
@@ -397,11 +413,13 @@ jobs:
           ls -lh "$OUT/apk"
 
       - name: Upload apks (workflow artifact)
+        # 打包步失败也要上传：里面有 diag 磁盘/日志证据，不能一挂就全丢。
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: proxy-apks-${{ env.FW_TARGET }}
           path: /tmp/out/proxy-apks
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
       - name: Publish to GitHub Release
