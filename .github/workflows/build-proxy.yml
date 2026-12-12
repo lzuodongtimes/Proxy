@@ -133,7 +133,7 @@ jobs:
 
           enable() {
             key="CONFIG_PACKAGE_$1"
-            sed -i "s|^# *${key} is not set$|${key}=y|" .config
+            sed -i "s|^# *${key} is not set$|${key}=y" .config
             grep -q "^${key}=y" .config || echo "${key}=y" >> .config
           }
 
@@ -224,6 +224,16 @@ jobs:
       - name: Build proxy packages
         run: |
           cd /tmp/pw
+          # 打包段前清可再生缓存，压低磁盘峰值。
+          # 只删可重建的缓存/源码包，不碰 build_dir、staging_dir、bin，避免断链接。
+          echo "=== 打包段前磁盘占用 ==="
+          df -h / /tmp || true
+          rm -rf /root/.cache/go-build 2>/dev/null || true
+          rm -rf /root/.ccache 2>/dev/null || true
+          find dl -type f \( -name '*.tar' -o -name '*.tar.xz' -o -name '*.tar.gz' \
+            -o -name '*.tgz' -o -name '*.zip' -o -name '*.tar.zst' \) -delete 2>/dev/null || true
+          echo "=== 清缓存后磁盘占用 ==="
+          df -h / /tmp || true
           : > /tmp/failed.txt
           build_one() {
             p="$1"
