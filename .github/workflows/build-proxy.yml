@@ -38,13 +38,22 @@ jobs:
       FW_TARGET: ${{ inputs.target || 'an7581' }}
 
     steps:
+      - name: Checkout (诊断要写回仓库)
+        uses: actions/checkout@v4
+
       - name: Free up disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
-            /usr/local/share/boost /opt/pipx /usr/share/swift /usr/share/miniconda \
-            /root/.cache /tmp/* /var/tmp/* || true
+          sudo swapoff -a || true
+          sudo rm -f /swapfile || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift \
+            /usr/share/miniconda /opt/pipx /usr/lib/jvm /opt/google/chrome \
+            /usr/local/aws-cli /usr/local/aws-sam-cli /usr/local/julia \
+            /usr/local/.ghcup /usr/local/share/powershell /opt/microsoft \
+            /root/.cache /tmp/* /var/tmp/* 2>/dev/null || true
           sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
           docker system prune -af --volumes || true
+          echo "=== 腾空间后"
           df -h /
 
       - name: Install build dependencies
@@ -170,10 +179,21 @@ jobs:
         if: ${{ inputs.skip_kernel != true }}
         run: |
           cd /tmp/pw
-          if ! make -j"$(nproc)" target/linux/compile; then
+          if make -j"$(nproc)" target/linux/compile > /tmp/log-kernel.txt 2>&1; then
+            echo "内核编译成功"
+          else
             echo "::warning::内核编译失败，下面单线程 V=sc 重跑，把真实报错打全"
-            make -j1 target/linux/compile V=sc
+            if make -j1 target/linux/compile V=sc > /tmp/log-kernel2.txt 2>&1; then
+              echo "单线程重跑成功"
+            else
+              echo "=== 单线程重跑日志尾部"
+              tail -60 /tmp/log-kernel2.txt
+              echo "::error::内核编译失败（完整日志见 artifact 的 log-kernel*.txt）"
+              exit 1
+            fi
           fi
+          echo "=== 磁盘"
+          df -h /
 
       - name: Resolve kernel version (tag and build-info must carry the real kernel)
         run: |
@@ -196,7 +216,7 @@ jobs:
           if [ -z "$KV" ]; then
             for f in target/linux/generic/kernel-[0-9]* ; do
               if [ -f "$f" ]; then
-                KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1; s=$2; gsub(/[ \t]/,"",v); gsub(/[ \t]/,"",s); sub(/^LINUX_VERSION-/"",v); printf "%s%s", v, s; exit}' "$f")
+                KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1; s=$2; gsub(/[ \t]/,"",v); gsub(/[ \t]/,"",s); sub(/^LINUX_VERSION-/,"",v); printf "%s%s", v, s; exit}' "$f")
                 if [ -n "$KV" ]; then break; fi
               fi
             done
@@ -421,6 +441,62 @@ jobs:
           path: /tmp/out/proxy-apks
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Persist CI diagnostics into repo
+        # 把本轮结论/磁盘/失败清单/关键日志尾部写回 .ci/last-run.md，
+        # 这样不看 Actions 页面也能直接读到失败原因（对着仓库文件就能查）。
+        if: always()
+        run: |
+          set +e
+          DIAG=/tmp/out/proxy-apks/diag
+          mkdir -p "$DIAG"
+          { df -h / /tmp; echo; du -sh /tmp/pw/build_dir /tmp/pw/staging_dir /tmp/pw/bin /tmp/pw/dl 2>/dev/null; } > "$DIAG/df-step.txt"
+          cp /tmp/log-*.txt "$DIAG/" 2>/dev/null || true
+          mkdir -p "$GITHUB_WORKSPACE/.ci"
+          {
+            echo "# 最近一轮构建诊断"
+            echo
+            echo "| 项 | 值 |"
+            echo "| --- | --- |"
+            echo "| job 结论 | ${{ job.status }} |"
+            echo "| 触发 | ${{ github.event_name }} / ${{ github.ref_name }} |"
+            echo "| 提交 | ${GITHUB_SHA:0:8} |"
+            echo "| 时间(UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |"
+            echo
+            echo "## 磁盘"
+            echo '```'
+            cat "$DIAG/df-step.txt" 2>/dev/null || df -h /
+            echo '```'
+            echo
+            echo "## 失败/跳过清单"
+            echo '```'
+            cat /tmp/failed.txt 2>/dev/null || echo "(无)"
+            echo '```'
+            echo
+            echo "## 内核编译日志尾部"
+            echo '```'
+            tail -40 /tmp/log-kernel2.txt 2>/dev/null || tail -40 /tmp/log-kernel.txt 2>/dev/null || echo "(无)"
+            echo '```'
+            for f in /tmp/log-*.txt; do
+              [ -f "$f" ] || continue
+              case "$f" in */log-kernel*) continue ;; esac
+              echo
+              echo "## ${f##*/} 尾部 30 行"
+              echo '```'
+              tail -30 "$f"
+              echo '```'
+            done
+          } > "$GITHUB_WORKSPACE/.ci/last-run.md"
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "proxy-ci"
+          git config user.email "proxy-ci@users.noreply.github.com"
+          git add .ci/last-run.md
+          if git diff --cached --quiet; then
+            echo "诊断内容无变化，跳过提交"
+          else
+            git commit -m "ci: 构建诊断快照 ${GITHUB_SHA:0:8} (${{ job.status }})"
+            git push || echo "::warning::诊断提交推送失败（分支保护？）"
+          fi
 
       - name: Publish to GitHub Release
         env:
