@@ -1,4 +1,4 @@
-# 通用"面板整合包"模板：把多个已编译包的文件并进单个 apk。
+# 通用“面板整合包”模板：把多个已编译包的文件并进单个 apk。
 #
 # 用法：在 package/<目录>/Makefile 里定义下面四个变量后 include 本文件。
 #   BUNDLE_NAME     = proxy-bundle-passwall
@@ -9,6 +9,9 @@
 # 原理：同一构建树里，每个包编译后文件都在 $(BUILD_DIR)/<包名>/ipkg-*/ 下。
 # 本包本身不编任何代码，只在 install 阶段把这些目录整棵拷进来，
 # 于是产出的 .apk 自带全部文件，装的时候不需要再拉我们自己的散包。
+#
+# 某个依赖没编出来时只跳过并告警，不整个包失败（保证面板本体能出包）；
+# 缺少了哪些会打进构建日志和 diag，不会静默。
 #
 # 注意：不设 PKGARCH:=all。包内是 aarch64 二进制，必须继承目标架构，
 # 否则会被当成 noarch 包装到不同架构的设备上。
@@ -31,14 +34,17 @@ endef
 
 define Package/$(BUNDLE_NAME)/install
 	@set -e; \
+	$(INSTALL_DIR) $(1); \
 	echo "合并 $(words $(BUNDLE_PKGS)) 个包到 $(BUNDLE_NAME)"; \
+	miss=""; \
 	for d in $(BUNDLE_PKGS); do \
 	  src=$$(ls -d $(BUILD_DIR)/$$d/ipkg-* 2>/dev/null | head -1); \
-	  if [ -z "$$src" ]; then echo "bundle: 找不到 $$d 的 ipkg 目录，先编这个包" >&2; exit 1; fi; \
+	  if [ -z "$$src" ]; then echo "  - $$d 没有编译产物，跳过" >&2; miss="$$miss $$d"; continue; fi; \
 	  n=$$(find $$src -type f | wc -l); \
-	  echo "  + $$d ($$n 个文件, $$src)"; \
+	  echo "  + $$d ($$n 个文件)"; \
 	  $(CP) $$src/. $(1)/; \
-	done
+	done; \
+	if [ -n "$$miss" ]; then echo "bundle: 缺以下包，本 apk 不含它们:$$miss" >&2; fi
 endef
 
 define Build/Prepare
