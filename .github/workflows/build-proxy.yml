@@ -119,21 +119,14 @@ jobs:
           # kenzok8/small：passwall / passwall2 / openclash / ssr-plus / nikki 的 LuCI 与全部内核二进制
           grep -q "src-git small" feeds.conf.default \
             || echo "src-git small https://github.com/kenzok8/small.git" >> feeds.conf.default
-          # sing-box 中文 LuCI 面板
-          grep -q "src-git singboxui" feeds.conf.default \
-            || echo "src-git singboxui https://github.com/lauyv/luci-app-sing-box.git" >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
-          # sing-box feed 是根目录 Makefile 布局；install -a 偶尔漏链，这里显式补链一遍。
-          ./scripts/feeds install -f luci-app-sing-box 2>/dev/null || true
           echo "--- 关键包是否落地"
           for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-                   luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box \
+                   luci-app-ssr-plus luci-app-homeproxy \
                    xray-core sing-box mihomo; do
             ls -d package/feeds/*/"$p" 2>/dev/null | head -1 || echo "  MISSING $p"
           done
-          echo "--- singboxui feed 实际登记的包名（排查根目录布局漏链）"
-          ls -1 package/feeds/singboxui/ 2>/dev/null || echo "  (singboxui feed 未落地)"
 
       - name: Configure target
         run: |
@@ -157,14 +150,13 @@ jobs:
             luci-app-nikki luci-i18n-nikki-zh-cn \
             luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn \
             luci-app-homeproxy luci-i18n-homeproxy-zh-cn \
-            luci-app-sing-box \
             nikki mihomo sing-box xray-core ; do
             enable "$p"
           done
 
           make defconfig
           echo "=== 实际落进 .config 的"
-          grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|ssr-plus|homeproxy|sing-box)|nikki|mihomo|sing-box|xray-core)$" .config || true
+          grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|ssr-plus|homeproxy)|nikki|mihomo|sing-box|xray-core)$" .config || true
           echo "=== 中文语言包"
           grep -E "^CONFIG_PACKAGE_luci-i18n-.*-zh-cn=y" .config || echo "  (无)"
           grep -E "^CONFIG_TARGET_(BOARD|ARCH_PACKAGES)|^CONFIG_USE_APK" .config
@@ -278,14 +270,13 @@ jobs:
             fi
           }
 
-          # 中文界面 + 七个面板
+          # 中文界面 + 六个面板
           for p in luci-app-passwall luci-i18n-passwall-zh-cn \
                    luci-app-passwall2 luci-i18n-passwall2-zh-cn \
                    luci-app-openclash luci-i18n-openclash-zh-cn \
                    luci-app-nikki luci-i18n-nikki-zh-cn \
                    luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn \
-                   luci-app-homeproxy luci-i18n-homeproxy-zh-cn \
-                   luci-app-sing-box ; do
+                   luci-app-homeproxy luci-i18n-homeproxy-zh-cn ; do
             build_one "$p"
           done
 
@@ -331,7 +322,7 @@ jobs:
           # apk 包名-版本之间是短横分隔（luci-app-passwall-26.12.1-r1.apk），
           # 老的下划线正则 ^包名_ 一个都匹配不上，会把已出包的面板全误报成缺失。
           for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-                   luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box ; do
+                   luci-app-ssr-plus luci-app-homeproxy ; do
             ls "$OUT/apk" | grep -qE "^${p}[-_]" && echo "  OK $p" || echo "::warning::缺少 $p 的 apk"
           done
 
@@ -368,7 +359,7 @@ jobs:
           command -v apk >/dev/null 2>&1 || { echo "这台设备不是 apk 包管理器"; exit 1; }
 
           PANELS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-          luci-app-ssr-plus luci-app-homeproxy luci-app-sing-box"
+          luci-app-ssr-plus luci-app-homeproxy"
 
           echo
           echo "== 预演（不动系统，只看会不会冲突）"
@@ -390,7 +381,7 @@ jobs:
           cat > "$OUT/README.md" <<'EOS'
           # 代理面板 apk 合集（airoha / aarch64_cortex-a53）
 
-          一份流水线编出来的七个面板，全部是中文（`luci-i18n-*-zh-cn` 一起打包）：
+          一份流水线编出来的六个面板，全部是中文（`luci-i18n-*-zh-cn` 一起打包）：
 
           | 面板 | 后端 |
           | --- | --- |
@@ -399,7 +390,6 @@ jobs:
           | Nikki | mihomo + nftables |
           | SSR Plus+ | xray-core、chinadns-ng 等 |
           | HomeProxy | sing-box |
-          | sing-box 面板 | sing-box |
 
           ## 装法
 
@@ -410,11 +400,11 @@ jobs:
           sh install.sh
           ```
 
-          脚本先比 `uname -r` 和 `build-info.txt` 的内核版本，不一致就拒绝（kmod 会不匹配）；确认后 `apk add` 这七个面板，依赖从本地目录一起拉。
+          脚本先比 `uname -r` 和 `build-info.txt` 的内核版本，不一致就拒绝（kmod 会不匹配）；确认后 `apk add` 这几个面板，依赖从本地目录一起拉。
 
           ## 注意
 
-          - 七个面板装全了会互相抢 `nftables` 规则和 53 端口，实际用只能开一个。
+          - 多个面板装全会互相抢 `nftables` 规则和 53 端口，实际用只能开一个。
           - 本包按 airoha 6.18 编，其他内核别混装。
           - `failed.txt` 里列的是这轮没编过的包，日志在 workflow artifact 的 `log-*.txt`。
           EOS
