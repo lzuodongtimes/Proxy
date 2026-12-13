@@ -324,7 +324,7 @@ jobs:
               echo "BUNDLE_TITLE:=$title"
               echo "BUNDLE_DEPENDS:=$SYS_DEPS"
               echo "BUNDLE_PKGS:=$pkgs"
-              echo 'include ../../scripts/bundle.Makefile.template'
+              echo 'include $(TOPDIR)/scripts/bundle.Makefile.template'
             } > "$d/Makefile"
           }
 
