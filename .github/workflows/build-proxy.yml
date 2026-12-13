@@ -341,6 +341,16 @@ jobs:
           gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" \
             "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box"
 
+          # 元包必须出现在 .config 里，否则 make package/<名>/compile 会直接
+          # 报 “No rule to make target”。这里显式写成 =m（只编译，不进固件镜像）。
+          for n in passwall passwall2 openclash nikki ssr-plus homeproxy; do
+            grep -q "^CONFIG_PACKAGE_proxy-bundle-$n=" .config \
+              || echo "CONFIG_PACKAGE_proxy-bundle-$n=m" >> .config
+          done
+          make defconfig > /tmp/log-bundle-defconfig.txt 2>&1 || true
+          echo "=== 整合包在 .config 里的状态"
+          grep -E "^CONFIG_PACKAGE_proxy-bundle-" .config || echo "::warning::整合包未进入 .config"
+
           for n in passwall passwall2 openclash nikki ssr-plus homeproxy; do
             if make -j1 "package/proxy-bundle-$n/compile" V=s > "/tmp/log-bundle-$n.txt" 2>&1; then
               f=$(find bin/packages -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
