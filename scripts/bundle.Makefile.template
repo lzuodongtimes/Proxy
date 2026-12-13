@@ -1,0 +1,48 @@
+# 通用"面板整合包"模板：把多个已编译包的文件并进单个 apk。
+#
+# 用法：在 package/<目录>/Makefile 里定义下面四个变量后 include 本文件。
+#   BUNDLE_NAME     = proxy-bundle-passwall
+#   BUNDLE_TITLE    = PassWall 整合包（含核心与中文）
+#   BUNDLE_DEPENDS  = +luci-base +kmod-tun ...（只列系统级依赖，由设备源提供）
+#   BUNDLE_PKGS     = luci-app-passwall luci-i18n-passwall-zh-cn xray-core ...（要并进包里的已编译包）
+#
+# 原理：同一构建树里，每个包编译后文件都在 $(BUILD_DIR)/<包名>/ipkg-*/ 下。
+# 本包本身不编任何代码，只在 install 阶段把这些目录整棵拷进来，
+# 于是产出的 .apk 自带全部文件，装的时候不需要再拉我们自己的散包。
+
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=$(BUNDLE_NAME)
+PKG_VERSION:=1.0.0
+PKG_RELEASE:=1
+PKGARCH:=all
+PKG_LICENSE:=MIT
+
+include $(INCLUDE_DIR)/package.mk
+
+define Package/$(BUNDLE_NAME)
+  SECTION:=net
+  CATEGORY:=Network
+  TITLE:=$(BUNDLE_TITLE)
+  DEPENDS:=$(BUNDLE_DEPENDS)
+endef
+
+define Package/$(BUNDLE_NAME)/install
+	@set -e; \
+	echo "合并 $(words $(BUNDLE_PKGS)) 个包到 $(BUNDLE_NAME)"; \
+	for d in $(BUNDLE_PKGS); do \
+	  src=$$(ls -d $(BUILD_DIR)/$$d/ipkg-* 2>/dev/null | head -1); \
+	  if [ -z "$$src" ]; then echo "bundle: 找不到 $$d 的 ipkg 目录，先编这个包" >&2; exit 1; fi; \
+	  n=$$(find $$src -type f | wc -l); \
+	  echo "  + $$d ($$n 个文件, $$src)"; \
+	  $(CP) $$src/. $(1)/; \
+	done
+endef
+
+define Build/Prepare
+endef
+
+define Build/Compile
+endef
+
+$(eval $(call BuildPackage,$(BUNDLE_NAME)))
