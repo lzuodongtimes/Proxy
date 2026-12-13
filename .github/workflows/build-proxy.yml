@@ -89,6 +89,15 @@ jobs:
           git -C /tmp/pw tag -f v0.0.0-build >/dev/null 2>&1 || true
           echo "ponwrt HEAD: $(git -C /tmp/pw rev-parse --short HEAD)"
 
+          # 固定签名密钥：OpenWrt 默认读 $(TOPDIR)/private-key.pem 与 public-key.pem，
+          # 没有就自己随机生成一把（每次构建公钥都变，设备上得反复装）。
+          if [ -f "$GITHUB_WORKSPACE/keys/private-key.pem" ]; then
+            cp "$GITHUB_WORKSPACE/keys/private-key.pem" "$GITHUB_WORKSPACE/keys/public-key.pem" /tmp/pw/
+            echo "已放入固定签名密钥"
+          else
+            echo "::warning::仓库里没有 keys/private-key.pem，本轮用构建树随机生成的密钥，公钥会变"
+          fi
+
       - name: Harden libffi InstallDev (fficonfig.h copy must never break the build)
         run: |
           cd /tmp/pw
@@ -153,11 +162,17 @@ jobs:
             enable "$p"
           done
 
+          # 强制开启 apk 签名：不开的话生成的包没签名，设备上怎么装都报 UNTRUSTED
+          for k in CONFIG_SIGN_EACH_PACKAGE CONFIG_SIGNED_PACKAGES; do
+            sed -i "s|^# *${k} is not set$|${k}=y|" .config
+            grep -q "^${k}=y" .config || echo "${k}=y" >> .config
+          done
+
           make defconfig
           echo "=== 实际落进 .config 的"
-          grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|ssr-plus|homeproxy)|nikki|mihomo|sing-box|xray-core)$" .config || true
+          grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|ssr-plus|homeproxy)|nikki|mihomo|sing-box|xray-core)" .config || true
           grep -E "^CONFIG_PACKAGE_luci-i18n-.*-zh-cn=y" .config || echo "  (无中文包)"
-          grep -E "^CONFIG_TARGET_(BOARD|ARCH_PACKAGES)|^CONFIG_USE_APK" .config
+          grep -E "^CONFIG_(TARGET_(BOARD|ARCH_PACKAGES)|USE_APK|SIGN_EACH_PACKAGE|SIGNED_PACKAGES)" .config
 
       - name: Build host tools and cross toolchain
         run: |
@@ -377,6 +392,15 @@ jobs:
           rm -rf "$OUT/apk"; mkdir -p "$OUT/apk"
           find bin/packages -name '*.apk' -not -name 'proxy-bundle-*' -exec cp -n {} "$OUT/apk/" \;
           echo "收集到 $(ls "$OUT/apk" | wc -l) 个散包，$(ls "$OUT/bundle" 2>/dev/null | wc -l) 个整合包"
+
+          # 签名公钥随包发布：设备上装一次，之后 LuCI 上传安装就能直接验签
+          if [ -f public-key.pem ]; then
+            cp public-key.pem "$OUT/apk-signing-key.pem"
+            echo "签名公钥: $(head -c 40 public-key.pem | head -1)…"
+          else
+            echo "::warning::构建树里没有 public-key.pem，包可能未签名"
+          fi
+
           for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
                    luci-app-ssr-plus luci-app-homeproxy ; do
             ls "$OUT/apk" | grep -qE "^${p}[-_]" && echo "  OK $p" || echo "::warning::缺少 $p 的 apk"
@@ -386,6 +410,7 @@ jobs:
             echo "ponwrt commit: $(git -C /tmp/pw rev-parse --short HEAD)"
             echo "kernel: ${KV}"
             echo "arch: $(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES' .config | cut -d= -f2 | tr -d '\"')"
+            echo "signed: $(grep -c '^CONFIG_SIGN_EACH_PACKAGE=y' .config)"
             echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > "$OUT/build-info.txt"
           cp /tmp/failed.txt "$OUT/" 2>/dev/null || true
@@ -393,7 +418,7 @@ jobs:
 
           cat > "$OUT/install.sh" <<'EOS'
           #!/bin/sh
-          # 代理面板安装脚本：优先用整合包（一包一装），没有则回退到散包。
+          # 代理面板安装脚本：优先用整合包（一包一装）。
           set -e
           DIR=$(cd "$(dirname "$0")" && pwd)
           KVER=$(uname -r)
@@ -406,6 +431,13 @@ jobs:
             exit 1
           fi
           command -v apk >/dev/null 2>&1 || { echo "这台设备不是 apk 包管理器"; exit 1; }
+
+          # 先把签名公钥装上，这样后面的包能正常验签
+          if [ -f "$DIR/apk-signing-key.pem" ]; then
+            mkdir -p /etc/apk/keys
+            cp "$DIR/apk-signing-key.pem" /etc/apk/keys/
+            echo "已安装签名公钥 /etc/apk/keys/apk-signing-key.pem"
+          fi
 
           echo "可装的面板："
           i=1
@@ -426,11 +458,11 @@ jobs:
           [ -n "$FILES" ] || { echo "没选中任何包"; exit 0; }
 
           echo "== 预演"
-          apk add --simulate --allow-untrusted $FILES || true
+          apk add --simulate $FILES || apk add --simulate --allow-untrusted $FILES || true
           printf "继续安装？[y/N] "
           read -r ans
           [ "$ans" = "y" ] || [ "$ans" = "Y" ] || { echo "已取消"; exit 0; }
-          apk add --allow-untrusted $FILES
+          apk add $FILES || apk add --allow-untrusted $FILES
           /etc/init.d/rpcd restart 2>/dev/null || true
           /etc/init.d/uhttpd restart 2>/dev/null || true
           echo "装完了，重新登录 LuCI 就能看到面板。同一时间只开一个代理核心。"
@@ -453,26 +485,41 @@ jobs:
           | proxy-bundle-ssr-plus | SSR Plus+ + 中文 + xray-core/ssr 等 |
           | proxy-bundle-homeproxy | HomeProxy + 中文 + sing-box |
 
+          ## 先装签名公钥（只需一次）
+
+          包是用仓库里固定的密钥签的，设备上装一次公钥，之后 `apk` 和 LuCI 都能直接验签：
+
+          ```
+          mkdir -p /etc/apk/keys
+          cp apk-signing-key.pem /etc/apk/keys/
+          ```
+
+          不装公钥就只能带 `--allow-untrusted` 装。
+
           ## 装法
 
+          命令行：
+
           ```
-          apk add --allow-untrusted ./bundle/proxy-bundle-passwall-*.apk
+          apk add ./bundle/proxy-bundle-passwall-*.apk
           ```
 
-          也可以 `sh install.sh` 交互选。
+          或者 `sh install.sh` 交互选（会先把公钥装好）。
+
+          LuCI：系统 → 软件包 → 上传软件包，选 `bundle/` 下对应的 `.apk`，直接装。
 
           ## 注意
 
           - 多个面板同时装会互相抢 nftables 规则和 53 端口，实际只能开一个。
-          - 内核模块按 airoha 6.18 编，`uname -r` 不一致就别装。
+          - 内核模块按打包时的内核编，`uname -r` 不一致就别装。
           - `apk/` 里是散包，供高级用户单独装；`failed.txt` 是这轮没编过的包。
           EOS
 
           HOSTAPK=$(find staging_dir -type f -name apk -perm -u+x 2>/dev/null | head -1)
           if [ -n "$HOSTAPK" ]; then
             ARCH=$(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES' .config | cut -d= -f2 | tr -d '"')
-            "$HOSTAPK" --allow-untrusted index --rewrite-arch "$ARCH" -o "$OUT/apk/APKINDEX.tar.gz" "$OUT/apk"/*.apk \
-              || echo "::warning::APKINDEX 生成失败"
+            "$HOSTAPK" index --allow-untrusted --rewrite-arch "$ARCH" -o "$OUT/apk/packages.adb" "$OUT/apk"/*.apk \
+              || echo "::warning::APKINDEX 生成失败（不影响单包安装）"
           fi
 
           echo "=== 待发布"
@@ -570,6 +617,8 @@ jobs:
             cat "$ROOT_DIR/build-info.txt"
             echo "散包：$(ls "$APK_DIR"/*.apk 2>/dev/null | wc -l)　整合包：$(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)"
             echo
+            echo "装之前先把 apk-signing-key.pem 放到 /etc/apk/keys/。"
+            echo
             echo "没编过的包："
             cat /tmp/failed.txt 2>/dev/null || echo "（无）"
           } > "$NOTES"
@@ -577,8 +626,7 @@ jobs:
           FILES=()
           for f in "$BUNDLE_DIR"/*.apk; do [ -f "$f" ] && FILES+=("$f"); done
           for f in "$APK_DIR"/*.apk; do [ -f "$f" ] && FILES+=("$f"); done
-          [ -f "$APK_DIR/APKINDEX.tar.gz" ] && FILES+=("$APK_DIR/APKINDEX.tar.gz")
-          for f in install.sh README.md build-info.txt failed.txt; do
+          for f in "$APK_DIR/packages.adb" install.sh README.md build-info.txt failed.txt apk-signing-key.pem; do
             [ -f "$ROOT_DIR/$f" ] && FILES+=("$ROOT_DIR/$f")
           done
           if [ "${#FILES[@]}" -eq 0 ]; then
