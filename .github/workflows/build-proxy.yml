@@ -139,7 +139,6 @@ jobs:
             grep -q "^${key}=y" .config || echo "${key}=y" >> .config
           }
 
-          # 中文界面
           sed -i 's|^# CONFIG_LUCI_LANG_zh_Hans is not set|CONFIG_LUCI_LANG_zh_Hans=y|' .config
           grep -q '^CONFIG_LUCI_LANG_zh_Hans=y' .config || echo 'CONFIG_LUCI_LANG_zh_Hans=y' >> .config
 
@@ -157,8 +156,7 @@ jobs:
           make defconfig
           echo "=== 实际落进 .config 的"
           grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|ssr-plus|homeproxy)|nikki|mihomo|sing-box|xray-core)$" .config || true
-          echo "=== 中文语言包"
-          grep -E "^CONFIG_PACKAGE_luci-i18n-.*-zh-cn=y" .config || echo "  (无)"
+          grep -E "^CONFIG_PACKAGE_luci-i18n-.*-zh-cn=y" .config || echo "  (无中文包)"
           grep -E "^CONFIG_TARGET_(BOARD|ARCH_PACKAGES)|^CONFIG_USE_APK" .config
 
       - name: Build host tools and cross toolchain
@@ -191,12 +189,9 @@ jobs:
         run: |
           cd /tmp/pw
           # 上游 2025-04 起（ponwrt 提交 8865dade）把内核版本定义从 include/kernel-version.mk
-          # 搬到了 target/linux/generic/kernel-<x>，旧写法
-          #   grep -m1 'LINUX_VERSION-6.18' include/kernel-version.mk
-          # 永远抓不到，KV 为空，tag 就成了 proxy-apks-<target>- 这种畸形名，
-          # gh release create 直接 HTTP 422 tag_name is not well-formed。
+          # 搬到了 target/linux/generic/kernel-<x>，旧写法永远抓不到，KV 为空，
+          # tag 就成了畸形名，gh release create 直接 422。
           KV=""
-          # ① 最可靠：真正编出来的内核目录名（linux-6.18.60，且目录里有 Makefile）
           for d in build_dir/target-*/linux-*/linux-[0-9]*.[0-9]*.[0-9]* ; do
             if [ -d "$d" ] && [ -f "$d/Makefile" ]; then
               KV=$(basename "$d")
@@ -204,7 +199,6 @@ jobs:
               break
             fi
           done
-          # ② 退路：generic 版本文件（LINUX_VERSION-6.18 = .60 → 6.18.60）
           if [ -z "$KV" ]; then
             for f in target/linux/generic/kernel-[0-9]* ; do
               if [ -f "$f" ]; then
@@ -213,7 +207,6 @@ jobs:
               fi
             done
           fi
-          # ③ 再退路：内核源码 Makefile 的 VERSION/PATCHLEVEL/SUBLEVEL
           if [ -z "$KV" ]; then
             for m in build_dir/target-*/linux-*/linux-[0-9]*/Makefile ; do
               if [ -f "$m" ]; then
@@ -236,8 +229,6 @@ jobs:
       - name: Build proxy packages
         run: |
           cd /tmp/pw
-          # 打包段前清可再生缓存，压低磁盘峰值。
-          # 只删可重建的缓存/源码包，不碰 build_dir、staging_dir、bin，避免断链接。
           DIAG=/tmp/out/proxy-apks/diag
           mkdir -p "$DIAG"
           echo "=== 打包段前磁盘占用 ==="
@@ -280,11 +271,7 @@ jobs:
             build_one "$p"
           done
 
-          # 各面板跑起来要用到的核心与依赖。
-          # 以下可选后端在面板 Makefile 里是 INCLUDE_*=default n（不被硬选），旧成功轮也没编出，
-          # 且是 Go/C++ 编译大头、打包段磁盘峰值的主要来源，本轮先摘出显式编译列表；
-          # 等磁盘压力缓解后可按需回：hysteria、trojan-plus(+boost host)、naiveproxy、
-          # shadow-tls、tuic-client、v2ray-geodata。
+          # 各面板跑起来要用到的核心与依赖
           for p in xray-core sing-box mihomo shadowsocks-rust \
                    shadowsocksr-libev chinadns-ng dns2socks microsocks \
                    simple-obfs v2ray-plugin \
@@ -302,8 +289,6 @@ jobs:
           echo "=== 失败清单 ==="
           cat /tmp/failed.txt || true
 
-          # 兜底落盘诊断：即使后面 Collect/Upload 没跑到，artifact 里也要能看到磁盘占用、
-          # 内核磁盘告警和每个失败包的尾部日志，避免再出现“满盘但证据随过期 blob 丢失”。
           { df -h / /tmp; echo; du -sh build_dir staging_dir bin dl 2>/dev/null; } > "$DIAG/df-final.txt" || true
           dmesg 2>/dev/null | grep -iE 'no space|disk|ext4|blocked out of memory|killed process' | tail -50 > "$DIAG/dmesg.txt" || true
           cp /tmp/failed.txt "$DIAG/" 2>/dev/null || true
@@ -311,16 +296,77 @@ jobs:
           echo "=== 诊断已落 $DIAG ==="
           ls -lh "$DIAG" || true
 
+      - name: Assemble per-panel bundle apks
+        # 把“面板 + 中文语言包 + 后端核心”并成单个 apk，一包一装。
+        # 这一步失败不让整条流水线变红（散包还在），只告警。
+        continue-on-error: true
+        run: |
+          cd /tmp/pw
+          OUT=/tmp/out/proxy-apks
+          mkdir -p "$OUT/bundle"
+          mkdir -p scripts
+          cp "$GITHUB_WORKSPACE/scripts/bundle.Makefile.template" scripts/ || {
+            echo "::warning::仓库里没有 bundle 模板，跳过整合包"; exit 0; }
+
+          SYS_DEPS="+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag \
+          +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock \
+          +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio \
+          +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli \
+          +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml"
+          SYS_DEPS=$(echo "$SYS_DEPS" | tr '\n' ' ')
+
+          gen() {
+            name="$1"; title="$2"; pkgs="$3"
+            d="package/proxy-bundle-$name"
+            mkdir -p "$d"
+            {
+              echo "BUNDLE_NAME:=proxy-bundle-$name"
+              echo "BUNDLE_TITLE:=$title"
+              echo "BUNDLE_DEPENDS:=$SYS_DEPS"
+              echo "BUNDLE_PKGS:=$pkgs"
+              echo 'include ../../scripts/bundle.Makefile.template'
+            } > "$d/Makefile"
+          }
+
+          gen passwall  "PassWall 整合包（含核心与中文）" \
+            "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks shadowsocks-rust simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+          gen passwall2 "PassWall2 整合包（含核心与中文）" \
+            "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks shadowsocks-rust simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+          gen openclash "OpenClash 整合包（含 mihomo 与中文）" \
+            "luci-app-openclash luci-i18n-openclash-zh-cn mihomo geoview"
+          gen nikki     "Nikki 整合包（含 mihomo 与中文）" \
+            "luci-app-nikki luci-i18n-nikki-zh-cn nikki mihomo"
+          gen ssr-plus  "SSR Plus+ 整合包（含核心与中文）" \
+            "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev chinadns-ng dns2socks microsocks v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+          gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" \
+            "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box"
+
+          for n in passwall passwall2 openclash nikki ssr-plus homeproxy; do
+            if make -j1 "package/proxy-bundle-$n/compile" V=s > "/tmp/log-bundle-$n.txt" 2>&1; then
+              f=$(find bin/packages -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
+              if [ -n "$f" ]; then
+                cp "$f" "$OUT/bundle/"
+                echo "  OK $n -> $(basename "$f") ($(du -h "$f" | cut -f1))"
+              else
+                echo "::warning::$n 编译通过但没找到 apk"
+              fi
+            else
+              echo "::warning::$n 整合包失败"
+              tail -30 "/tmp/log-bundle-$n.txt" | sed 's/^/    /'
+              cp "/tmp/log-bundle-$n.txt" "$OUT/diag/" 2>/dev/null || true
+            fi
+          done
+
+          echo "=== 整合包清单"
+          ls -lh "$OUT/bundle" || true
+
       - name: Collect apks and write install docs
         run: |
           cd /tmp/pw
           OUT=/tmp/out/proxy-apks
-          # 只清 apk 子目录，保留打包步落盘的 diag 诊断目录。
           rm -rf "$OUT/apk"; mkdir -p "$OUT/apk"
-          find bin/packages -name '*.apk' -exec cp -n {} "$OUT/apk/" \;
-          echo "收集到 $(ls "$OUT/apk" | wc -l) 个 apk"
-          # apk 包名-版本之间是短横分隔（luci-app-passwall-26.12.1-r1.apk），
-          # 老的下划线正则 ^包名_ 一个都匹配不上，会把已出包的面板全误报成缺失。
+          find bin/packages -name '*.apk' -not -name 'proxy-bundle-*' -exec cp -n {} "$OUT/apk/" \;
+          echo "收集到 $(ls "$OUT/apk" | wc -l) 个散包，$(ls "$OUT/bundle" 2>/dev/null | wc -l) 个整合包"
           for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
                    luci-app-ssr-plus luci-app-homeproxy ; do
             ls "$OUT/apk" | grep -qE "^${p}[-_]" && echo "  OK $p" || echo "::warning::缺少 $p 的 apk"
@@ -337,93 +383,92 @@ jobs:
 
           cat > "$OUT/install.sh" <<'EOS'
           #!/bin/sh
-          # 代理面板合集安装脚本（apk 体系，只能装在相同内核的固件上）
+          # 代理面板安装脚本：优先用整合包（一包一装），没有则回退到散包。
           set -e
           DIR=$(cd "$(dirname "$0")" && pwd)
-          APKDIR="$DIR/apk"
-          [ -d "$APKDIR" ] || APKDIR="$DIR"
           KVER=$(uname -r)
           EXPECT=""
-          if [ -f "$DIR/build-info.txt" ]; then
-            EXPECT=$(sed -n 's/^kernel: *//p' "$DIR/build-info.txt" | head -1)
-          fi
+          [ -f "$DIR/build-info.txt" ] && EXPECT=$(sed -n 's/^kernel: *//p' "$DIR/build-info.txt" | head -1)
 
-          echo "当前内核：$KVER    包目录：$APKDIR"
-          echo "打包内核：${EXPECT:-未知}"
+          echo "当前内核：$KVER    打包内核：${EXPECT:-未知}"
           if [ -n "$EXPECT" ] && [ "$KVER" != "$EXPECT" ] && [ "$FORCE" != "1" ]; then
-            echo
-            echo "内核不一致：kmod-* 是按 $EXPECT 编的，装进去会和系统内核冲突或无法加载。"
-            echo "把固件换成同内核版本再装；硬要试就 FORCE=1 sh install.sh"
+            echo "内核不一致：kmod-* 是按 $EXPECT 编的，装进去会冲突。换同内核固件再装，或 FORCE=1 强装。"
             exit 1
           fi
           command -v apk >/dev/null 2>&1 || { echo "这台设备不是 apk 包管理器"; exit 1; }
 
-          PANELS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-          luci-app-ssr-plus luci-app-homeproxy"
+          echo "可装的面板："
+          i=1
+          for f in "$DIR"/bundle/*.apk; do
+            [ -f "$f" ] || continue
+            echo "  $i) $(basename "$f")"
+            i=$((i+1))
+          done
+          printf "输入序号安装（多个用空格分隔）："
+          read -r sel
+          FILES=""
+          i=1
+          for f in "$DIR"/bundle/*.apk; do
+            [ -f "$f" ] || continue
+            for s in $sel; do [ "$s" = "$i" ] && FILES="$FILES $f"; done
+            i=$((i+1))
+          done
+          [ -n "$FILES" ] || { echo "没选中任何包"; exit 0; }
 
-          echo
-          echo "== 预演（不动系统，只看会不会冲突）"
-          apk add --simulate --allow-untrusted --repository "$APKDIR" $PANELS || true
-
+          echo "== 预演"
+          apk add --simulate --allow-untrusted $FILES || true
           printf "继续安装？[y/N] "
           read -r ans
           [ "$ans" = "y" ] || [ "$ans" = "Y" ] || { echo "已取消"; exit 0; }
-
-          echo "== 开始安装"
-          apk add --allow-untrusted --repository "$APKDIR" $PANELS
+          apk add --allow-untrusted $FILES
           /etc/init.d/rpcd restart 2>/dev/null || true
           /etc/init.d/uhttpd restart 2>/dev/null || true
-          echo "装完了，重新登录 LuCI 就能看到这些面板。"
-          echo "同一时间只启用一个代理核心，别让 PassWall 和 OpenClash 抢 53/路由规则。"
+          echo "装完了，重新登录 LuCI 就能看到面板。同一时间只开一个代理核心。"
           EOS
           chmod +x "$OUT/install.sh"
 
           cat > "$OUT/README.md" <<'EOS'
-          # 代理面板 apk 合集（airoha / aarch64_cortex-a53）
+          # 代理面板 apk（airoha / aarch64_cortex-a53）
 
-          一份流水线编出来的六个面板，全部是中文（`luci-i18n-*-zh-cn` 一起打包）：
+          `bundle/` 下 **一个面板一个 apk**，面板本体、中文语言包、它需要的后端核心已经并进同一个包，
+          装的时候不需要再拉我们自己的其他包；只有内核模块和 luci-base 这类系统级依赖会从设备自带的
+          ponwrt 软件源装。
 
-          | 面板 | 后端 |
+          | 整合包 | 内含 |
           | --- | --- |
-          | PassWall / PassWall2 | xray-core、sing-box 等 |
-          | OpenClash | mihomo（clash.meta） |
-          | Nikki | mihomo + nftables |
-          | SSR Plus+ | xray-core、chinadns-ng 等 |
-          | HomeProxy | sing-box |
+          | proxy-bundle-passwall | PassWall + 中文 + xray-core/sing-box 等 |
+          | proxy-bundle-passwall2 | PassWall2 + 中文 + 上述核心 |
+          | proxy-bundle-openclash | OpenClash + 中文 + mihomo |
+          | proxy-bundle-nikki | Nikki + 中文 + nikki/mihomo |
+          | proxy-bundle-ssr-plus | SSR Plus+ + 中文 + xray-core/ssr 等 |
+          | proxy-bundle-homeproxy | HomeProxy + 中文 + sing-box |
 
           ## 装法
 
-          每个 apk 都是独立资产，按需下载；把要用的 `.apk` 和 `install.sh` 放到同一目录
-          （apk 也可以放进该目录下的 `apk/` 子目录），然后：
-
           ```
-          sh install.sh
+          apk add --allow-untrusted ./bundle/proxy-bundle-passwall-*.apk
           ```
 
-          脚本先比 `uname -r` 和 `build-info.txt` 的内核版本，不一致就拒绝（kmod 会不匹配）；确认后 `apk add` 这几个面板，依赖从本地目录一起拉。
+          也可以 `sh install.sh` 交互选。
 
           ## 注意
 
-          - 多个面板装全会互相抢 `nftables` 规则和 53 端口，实际用只能开一个。
-          - 本包按 airoha 6.18 编，其他内核别混装。
-          - `failed.txt` 里列的是这轮没编过的包，日志在 workflow artifact 的 `log-*.txt`。
+          - 多个面板同时装会互相抢 nftables 规则和 53 端口，实际只能开一个。
+          - 内核模块按 airoha 6.18 编，`uname -r` 不一致就别装。
+          - `apk/` 里是散包，供高级用户单独装；`failed.txt` 是这轮没编过的包。
           EOS
 
           HOSTAPK=$(find staging_dir -type f -name apk -perm -u+x 2>/dev/null | head -1)
           if [ -n "$HOSTAPK" ]; then
             ARCH=$(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES' .config | cut -d= -f2 | tr -d '"')
-            # 单独编出来的包没有固件签名密钥，host apk 默认校验签名会把每个包都判成
-            # UNTRUSTED、拒绝建索引；这里和 install.sh 一样放宽到允许未签名包。
             "$HOSTAPK" --allow-untrusted index --rewrite-arch "$ARCH" -o "$OUT/apk/APKINDEX.tar.gz" "$OUT/apk"/*.apk \
-              || echo "::warning::APKINDEX 生成失败，install.sh 会退化成单包安装"
+              || echo "::warning::APKINDEX 生成失败"
           fi
 
-          # 不再打 zip/tar.gz 整包：release 直接逐个挂独立 apk，按需下载。
-          echo "=== 待发布的独立 apk（$(ls "$OUT/apk"/*.apk | wc -l) 个）"
-          ls -lh "$OUT/apk"
+          echo "=== 待发布"
+          ls -lh "$OUT"/bundle/*.apk "$OUT"/apk/*.apk 2>/dev/null | head -40
 
       - name: Upload apks (workflow artifact)
-        # 打包步失败也要上传：里面有 diag 磁盘/日志证据，不能一挂就全丢。
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -433,8 +478,6 @@ jobs:
           retention-days: 14
 
       - name: Persist CI diagnostics into repo
-        # 把本轮结论/磁盘/失败清单/关键日志尾部写回 .ci/last-run.md，
-        # 这样不看 Actions 页面也能直接读到失败原因（对着仓库文件就能查）。
         if: always()
         run: |
           set +e
@@ -461,6 +504,11 @@ jobs:
             echo "## 失败/跳过清单"
             echo '```'
             cat /tmp/failed.txt 2>/dev/null || echo "(无)"
+            echo '```'
+            echo
+            echo "## 整合包结果"
+            echo '```'
+            ls -lh /tmp/out/proxy-apks/bundle 2>/dev/null || echo "(无)"
             echo '```'
             echo
             echo "## 内核编译日志尾部"
@@ -491,35 +539,33 @@ jobs:
       - name: Publish to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # gh 默认从当前目录的 git remote 推断仓库；原实现 cd 到了 /tmp/pw（pbs05/ponwrt），
-          # 于是它去动上游仓库的 release，token 无权限 → HTTP 403。这里显式钉死本仓库。
           GH_REPO: ${{ github.repository }}
         run: |
           TAG="proxy-apks-${{ env.FW_TARGET }}-${KV}"
-          # 发布前先验一遍 tag：宁可在这里失败并给出明确原因，也不要让 gh 抛 422
           if [ -z "${KV}" ]; then
-            echo "::error::KV 为空，tag 会变成 '$TAG'，拒绝发布"
+            echo "::error::KV 为空，拒绝发布"
             exit 1
           fi
           case "$TAG" in
             *[!0-9A-Za-z._-]*|*-)
-              echo "::error::非法 tag 名：'$TAG'（只允许字母数字 . _ -，且不能以 - 结尾）"
+              echo "::error::非法 tag 名：'$TAG'"
               exit 1
               ;;
           esac
           NOTES=/tmp/notes.md
           APK_DIR=/tmp/out/proxy-apks/apk
+          BUNDLE_DIR=/tmp/out/proxy-apks/bundle
           ROOT_DIR=/tmp/out/proxy-apks
           {
             cat "$ROOT_DIR/build-info.txt"
-            echo "apk 数量：$(ls "$APK_DIR"/*.apk | wc -l)"
+            echo "散包：$(ls "$APK_DIR"/*.apk 2>/dev/null | wc -l)　整合包：$(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)"
             echo
             echo "没编过的包："
             cat /tmp/failed.txt 2>/dev/null || echo "（无）"
           } > "$NOTES"
 
-          # 逐个收集要发布的独立资产：每个 apk 单独一个文件，另附索引与说明小文件。
           FILES=()
+          for f in "$BUNDLE_DIR"/*.apk; do [ -f "$f" ] && FILES+=("$f"); done
           for f in "$APK_DIR"/*.apk; do [ -f "$f" ] && FILES+=("$f"); done
           [ -f "$APK_DIR/APKINDEX.tar.gz" ] && FILES+=("$APK_DIR/APKINDEX.tar.gz")
           for f in install.sh README.md build-info.txt failed.txt; do
@@ -529,7 +575,7 @@ jobs:
             echo "::error::没有可发布的 apk，拒绝发布"
             exit 1
           fi
-          echo "发布 ${#FILES[@]} 个独立资产（不打整包）"
+          echo "发布 ${#FILES[@]} 个独立资产"
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
@@ -539,11 +585,3 @@ jobs:
               --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest \
               --repo "$GITHUB_REPOSITORY"
           fi
-
-          # 清理历史遗留的整包资产（旧版 proxy-apks-*.zip / *.tar.gz）；
-          # APKINDEX.tar.gz 不以 proxy-apks- 开头，不会被误删。
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
-            --jq '.assets[].name' | grep -E '^proxy-apks-.*\.(zip|tar\.gz)$' || true | \
-            while read -r a; do
-              [ -n "$a" ] && gh release delete-asset "$TAG" "$a" --yes --repo "$GITHUB_REPOSITORY" || true
-            done
