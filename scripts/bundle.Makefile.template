@@ -9,13 +9,15 @@
 # 原理：同一构建树里，每个包编译后文件都在 $(BUILD_DIR)/<包名>/ipkg-*/ 下。
 # 本包本身不编任何代码，只在 install 阶段把这些目录整棵拷进来，
 # 于是产出的 .apk 自带全部文件，装的时候不需要再拉我们自己的散包。
+#
+# 注意：不设 PKGARCH:=all。包内是 aarch64 二进制，必须继承目标架构，
+# 否则会被当成 noarch 包装到不同架构的设备上。
 
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=$(BUNDLE_NAME)
 PKG_VERSION:=1.0.0
 PKG_RELEASE:=1
-PKGARCH:=all
 PKG_LICENSE:=MIT
 
 include $(INCLUDE_DIR)/package.mk
