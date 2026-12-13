@@ -45,12 +45,7 @@ jobs:
         run: |
           sudo swapoff -a || true
           sudo rm -f /swapfile || true
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift \
-            /usr/share/miniconda /opt/pipx /usr/lib/jvm /opt/google/chrome \
-            /usr/local/aws-cli /usr/local/aws-sam-cli /usr/local/julia \
-            /usr/local/.ghcup /usr/local/share/powershell /opt/microsoft \
-            /root/.cache /tmp/* /var/tmp/* 2>/dev/null || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift /usr/share/miniconda /opt/pipx /usr/lib/jvm /opt/google/chrome /usr/local/aws-cli /usr/local/aws-sam-cli /usr/local/julia /usr/local/.ghcup /usr/local/share/powershell /opt/microsoft /root/.cache /tmp/* /var/tmp/* 2>/dev/null || true
           sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
           docker system prune -af --volumes || true
           echo "=== 腾空间后"
@@ -61,16 +56,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            asciidoc autoconf automake autopoint binutils bison build-essential \
-            bzip2 ccache clang cmake cpio curl device-tree-compiler flex gawk \
-            gettext git g++-multilib gcc-multilib gperf help2man intltool \
-            libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev \
-            libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev \
-            libtool libyaml-dev lld llvm ninja-build p7zip-full patch pkgconf \
-            python3 python3-docutils python3-pip python3-ply python3-pyelftools \
-            qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo \
-            uglifyjs unzip wget xmlto xxd zlib1g-dev zstd zip
+          sudo apt-get install -y --no-install-recommends asciidoc autoconf automake autopoint binutils bison build-essential bzip2 ccache clang cmake cpio curl device-tree-compiler flex gawk gettext git g++-multilib gcc-multilib gperf help2man intltool libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev libtool libyaml-dev lld llvm ninja-build p7zip-full patch pkgconf python3 python3-docutils python3-pip python3-ply python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo uglifyjs unzip wget xmlto xxd zlib1g-dev zstd zip
           sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
 
       - name: Clone ponwrt at the firmware commit
@@ -126,14 +112,11 @@ jobs:
         run: |
           cd /tmp/pw
           # kenzok8/small：passwall / passwall2 / openclash / ssr-plus / nikki 的 LuCI 与全部内核二进制
-          grep -q "src-git small" feeds.conf.default \
-            || echo "src-git small https://github.com/kenzok8/small.git" >> feeds.conf.default
+          grep -q "src-git small" feeds.conf.default || echo "src-git small https://github.com/kenzok8/small.git" >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           echo "--- 关键包是否落地"
-          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-                   luci-app-ssr-plus luci-app-homeproxy \
-                   xray-core sing-box mihomo; do
+          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-ssr-plus luci-app-homeproxy xray-core sing-box mihomo; do
             ls -d package/feeds/*/"$p" 2>/dev/null | head -1 || echo "  MISSING $p"
           done
 
@@ -151,14 +134,7 @@ jobs:
           sed -i 's|^# CONFIG_LUCI_LANG_zh_Hans is not set|CONFIG_LUCI_LANG_zh_Hans=y|' .config
           grep -q '^CONFIG_LUCI_LANG_zh_Hans=y' .config || echo 'CONFIG_LUCI_LANG_zh_Hans=y' >> .config
 
-          for p in \
-            luci-app-passwall luci-i18n-passwall-zh-cn \
-            luci-app-passwall2 luci-i18n-passwall2-zh-cn \
-            luci-app-openclash luci-i18n-openclash-zh-cn \
-            luci-app-nikki luci-i18n-nikki-zh-cn \
-            luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn \
-            luci-app-homeproxy luci-i18n-homeproxy-zh-cn \
-            nikki mihomo sing-box xray-core ; do
+          for p in luci-app-passwall luci-i18n-passwall-zh-cn luci-app-passwall2 luci-i18n-passwall2-zh-cn luci-app-openclash luci-i18n-openclash-zh-cn luci-app-nikki luci-i18n-nikki-zh-cn luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn luci-app-homeproxy luci-i18n-homeproxy-zh-cn nikki mihomo sing-box xray-core ; do
             enable "$p"
           done
 
@@ -242,74 +218,7 @@ jobs:
           echo "解析到内核版本：$KV"
 
       - name: Build proxy packages
-        run: |
-          cd /tmp/pw
-          DIAG=/tmp/out/proxy-apks/diag
-          mkdir -p "$DIAG"
-          echo "=== 打包段前磁盘占用 ==="
-          { df -h / /tmp; echo; echo "nproc=$(nproc)"; } | tee "$DIAG/df-pre.txt"
-          rm -rf /root/.cache/go-build 2>/dev/null || true
-          rm -rf /root/.ccache 2>/dev/null || true
-          find dl -type f \( -name '*.tar' -o -name '*.tar.xz' -o -name '*.tar.gz' \
-            -o -name '*.tgz' -o -name '*.zip' -o -name '*.tar.zst' \) -delete 2>/dev/null || true
-          echo "=== 清缓存后磁盘占用 ==="
-          { df -h / /tmp; } | tee "$DIAG/df-post-clean.txt"
-          : > /tmp/failed.txt
-          build_one() {
-            p="$1"
-            tgt=""
-            for t in "package/$p" package/feeds/*/"$p"; do
-              [ -d "$t" ] && { tgt="$t"; break; }
-            done
-            if [ -z "$tgt" ]; then
-              echo "  SKIP $p（树的任何 feed 里都没有这个包）"
-              echo "$p  (not found)" >> /tmp/failed.txt
-              return 0
-            fi
-            echo "=== $p  ($tgt)"
-            if make -j"$(nproc)" "$tgt/compile" > "/tmp/log-$p.txt" 2>&1; then
-              echo "  OK"
-            else
-              echo "  FAIL（日志尾部见下）"
-              tail -25 "/tmp/log-$p.txt" | sed 's/^/    /'
-              echo "$p  (compile failed, see artifact logs)" >> /tmp/failed.txt
-            fi
-          }
-
-          # 中文界面 + 六个面板
-          for p in luci-app-passwall luci-i18n-passwall-zh-cn \
-                   luci-app-passwall2 luci-i18n-passwall2-zh-cn \
-                   luci-app-openclash luci-i18n-openclash-zh-cn \
-                   luci-app-nikki luci-i18n-nikki-zh-cn \
-                   luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn \
-                   luci-app-homeproxy luci-i18n-homeproxy-zh-cn ; do
-            build_one "$p"
-          done
-
-          # 各面板跑起来要用到的核心与依赖
-          for p in xray-core sing-box mihomo shadowsocks-rust \
-                   shadowsocksr-libev chinadns-ng dns2socks microsocks \
-                   simple-obfs v2ray-plugin \
-                   v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml \
-                   nikki lua libuci-lua luci-compat luci-lib-jsonc \
-                   luasocket luci-lib-nixio \
-                   ip-full dnsmasq-full coreutils coreutils-base64 coreutils-nohup \
-                   coreutils-timeout resolveip unzip flock ca-bundle curl bash ruby ruby-yaml \
-                   jshn cgi-io jsonfilter sqlite3-cli usign yq \
-                   ucode-mod-digest ucode-mod-math ucode-mod-uloop \
-                   kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy ; do
-            build_one "$p"
-          done
-
-          echo "=== 失败清单 ==="
-          cat /tmp/failed.txt || true
-
-          { df -h / /tmp; echo; du -sh build_dir staging_dir bin dl 2>/dev/null; } > "$DIAG/df-final.txt" || true
-          dmesg 2>/dev/null | grep -iE 'no space|disk|ext4|blocked out of memory|killed process' | tail -50 > "$DIAG/dmesg.txt" || true
-          cp /tmp/failed.txt "$DIAG/" 2>/dev/null || true
-          cp /tmp/log-*.txt "$DIAG/" 2>/dev/null || true
-          echo "=== 诊断已落 $DIAG ==="
-          ls -lh "$DIAG" || true
+        run: bash "$GITHUB_WORKSPACE/scripts/build-packages.sh"
 
       - name: Assemble per-panel bundle apks
         # 把“面板 + 中文语言包 + 后端核心”并成单个 apk，一包一装。
@@ -323,12 +232,7 @@ jobs:
           cp "$GITHUB_WORKSPACE/scripts/bundle.Makefile.template" scripts/ || {
             echo "::warning::仓库里没有 bundle 模板，跳过整合包"; exit 0; }
 
-          SYS_DEPS="+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag \
-          +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock \
-          +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio \
-          +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli \
-          +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml"
-          SYS_DEPS=$(echo "$SYS_DEPS" | tr '\n' ' ')
+          SYS_DEPS="+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml"
 
           gen() {
             name="$1"; title="$2"; pkgs="$3"
@@ -343,31 +247,23 @@ jobs:
             } > "$d/Makefile"
           }
 
-          gen passwall  "PassWall 整合包（含核心与中文）" \
-            "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks shadowsocks-rust simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
-          gen passwall2 "PassWall2 整合包（含核心与中文）" \
-            "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks shadowsocks-rust simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
-          gen openclash "OpenClash 整合包（含 mihomo 与中文）" \
-            "luci-app-openclash luci-i18n-openclash-zh-cn mihomo geoview"
-          gen nikki     "Nikki 整合包（含 mihomo 与中文）" \
-            "luci-app-nikki luci-i18n-nikki-zh-cn nikki mihomo"
-          gen ssr-plus  "SSR Plus+ 整合包（含核心与中文）" \
-            "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev chinadns-ng dns2socks microsocks v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
-          gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" \
-            "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box"
+          gen passwall "PassWall 整合包（含核心与中文）" "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks shadowsocks-rust simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+          gen passwall2 "PassWall2 整合包（含核心与中文）" "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks shadowsocks-rust simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+          gen openclash "OpenClash 整合包（含 mihomo 与中文）" "luci-app-openclash luci-i18n-openclash-zh-cn mihomo geoview"
+          gen nikki "Nikki 整合包（含 mihomo 与中文）" "luci-app-nikki luci-i18n-nikki-zh-cn nikki mihomo"
+          gen ssr-plus "SSR Plus+ 整合包（含核心与中文）" "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev chinadns-ng dns2socks microsocks v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+          gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box"
 
-          # 元包必须出现在 .config 里，否则 make package/<名>/compile 会直接
-          # 报 “No rule to make target”。这里显式写成 =m（只编译，不进固件镜像）。
+          # 元包必须出现在 .config 里，否则 make package/<名>/compile 会直接报 “No rule to make target”。
           for n in passwall passwall2 openclash nikki ssr-plus homeproxy; do
-            grep -q "^CONFIG_PACKAGE_proxy-bundle-$n=" .config \
-              || echo "CONFIG_PACKAGE_proxy-bundle-$n=m" >> .config
+            grep -q "^CONFIG_PACKAGE_proxy-bundle-$n=" .config || echo "CONFIG_PACKAGE_proxy-bundle-$n=m" >> .config
           done
           make defconfig > /tmp/log-bundle-defconfig.txt 2>&1 || true
           echo "=== 整合包在 .config 里的状态"
           grep -E "^CONFIG_PACKAGE_proxy-bundle-" .config || echo "::warning::整合包未进入 .config"
 
           for n in passwall passwall2 openclash nikki ssr-plus homeproxy; do
-            if make -j1 "package/proxy-bundle-$n/compile" V=s > "/tmp/log-bundle-$n.txt" 2>&1; then
+            if timeout 900 make -j1 "package/proxy-bundle-$n/compile" V=s > "/tmp/log-bundle-$n.txt" 2>&1; then
               f=$(find bin/packages -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
               if [ -n "$f" ]; then
                 cp "$f" "$OUT/bundle/"
@@ -396,13 +292,12 @@ jobs:
           # 签名公钥随包发布：设备上装一次，之后 LuCI 上传安装就能直接验签
           if [ -f public-key.pem ]; then
             cp public-key.pem "$OUT/apk-signing-key.pem"
-            echo "签名公钥: $(head -c 40 public-key.pem | head -1)…"
+            echo "签名公钥已复制"
           else
             echo "::warning::构建树里没有 public-key.pem，包可能未签名"
           fi
 
-          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-                   luci-app-ssr-plus luci-app-homeproxy ; do
+          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-ssr-plus luci-app-homeproxy ; do
             ls "$OUT/apk" | grep -qE "^${p}[-_]" && echo "  OK $p" || echo "::warning::缺少 $p 的 apk"
           done
 
@@ -432,7 +327,6 @@ jobs:
           fi
           command -v apk >/dev/null 2>&1 || { echo "这台设备不是 apk 包管理器"; exit 1; }
 
-          # 先把签名公钥装上，这样后面的包能正常验签
           if [ -f "$DIR/apk-signing-key.pem" ]; then
             mkdir -p /etc/apk/keys
             cp "$DIR/apk-signing-key.pem" /etc/apk/keys/
@@ -518,8 +412,7 @@ jobs:
           HOSTAPK=$(find staging_dir -type f -name apk -perm -u+x 2>/dev/null | head -1)
           if [ -n "$HOSTAPK" ]; then
             ARCH=$(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES' .config | cut -d= -f2 | tr -d '"')
-            "$HOSTAPK" index --allow-untrusted --rewrite-arch "$ARCH" -o "$OUT/apk/packages.adb" "$OUT/apk"/*.apk \
-              || echo "::warning::APKINDEX 生成失败（不影响单包安装）"
+            "$HOSTAPK" --allow-untrusted index --rewrite-arch "$ARCH" -o "$OUT/apk/packages.adb" "$OUT/apk"/*.apk || echo "::warning::APKINDEX 生成失败（不影响单包安装）"
           fi
 
           echo "=== 待发布"
@@ -566,11 +459,6 @@ jobs:
             echo "## 整合包结果"
             echo '```'
             ls -lh /tmp/out/proxy-apks/bundle 2>/dev/null || echo "(无)"
-            echo '```'
-            echo
-            echo "## 内核编译日志尾部"
-            echo '```'
-            tail -40 /tmp/log-kernel2.txt 2>/dev/null || tail -40 /tmp/log-kernel.txt 2>/dev/null || echo "(无)"
             echo '```'
             for f in /tmp/log-*.txt; do
               [ -f "$f" ] || continue
@@ -639,7 +527,5 @@ jobs:
             gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --notes-file "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "${FILES[@]}" \
-              --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest \
-              --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "${FILES[@]}" --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           fi
