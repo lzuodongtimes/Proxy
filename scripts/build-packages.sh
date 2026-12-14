@@ -10,8 +10,8 @@
 #  4) 新增 package 目录后必须删掉 tmp/.packageinfo 强制重扫，否则新符号不会进 .config。
 #  5) openclash 不用 luci.mk，它没有独立的 luci-i18n-openclash-zh-cn 包，翻译内置在面板包里。
 #  6) 合并文件必须拷 $(BUILD_DIR)/<包>/ipkg-*/<包>/ 这一层（IDIR 布局），拷 ipkg-*/ 会嵌套包名目录。
-#  7) 第一个面板要现编 Go 主机工具链+全部核心，4500s 不够；第一个整合包要补编 ruby/yq/sqlite3 等
-#     系统依赖，1500s 不够。超时放宽到 5400s / 3000s。
+#  7) 第一个面板要现编 Go 主机工具链+全部核心，超时放宽到 5400s；仍可能被切，
+#     所以失败面板重试一次 + 整合包阶段自动补编缺失核心，保证整合包不缺料。
 set -uo pipefail
 
 cd /tmp/pw || exit 1
@@ -24,6 +24,7 @@ I18N="luci-i18n-passwall-zh-cn luci-i18n-passwall2-zh-cn luci-i18n-nikki-zh-cn l
 CORES="xray-core sing-box mihomo nikki"
 KMODS="kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy"
 BUNDLES="passwall passwall2 openclash nikki ssr-plus homeproxy"
+declare -A BPK
 
 run_make() {
   local label="$1" tmo="$2" log="$3"; shift 3
@@ -45,6 +46,12 @@ run_make() {
   return $rc
 }
 
+find_tgt() {
+  local c
+  for c in "package/$1" package/feeds/*/"$1"; do [ -d "$c" ] && { echo "$c"; return 0; }; done
+  return 1
+}
+
 # ---------- 1. 生成六个整合包元包（内联模板，确保扫描器认得） ----------
 echo "=== 生成六个整合包元包"
 TMPL="$GITHUB_WORKSPACE/scripts/bundle.Makefile.template"
@@ -52,6 +59,7 @@ TMPL="$GITHUB_WORKSPACE/scripts/bundle.Makefile.template"
 SYS_DEPS="+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml"
 gen() {
   local name="$1" title="$2" pkgs="$3" d="package/proxy-bundle-$1"
+  BPK["$name"]="$pkgs"
   mkdir -p "$d"
   {
     echo "BUNDLE_NAME:=proxy-bundle-$name"
@@ -99,16 +107,30 @@ grep -q '^CONFIG_PACKAGE_shadowsocks-rust=y' .config && echo "  !!! rust 仍在 
 # ---------- 3. 逐个面板编译 ----------
 : > /tmp/failed.txt
 for p in $PANEL_DIRS; do
-  tgt=""
-  for c in "package/$p" package/feeds/*/"$p"; do [ -d "$c" ] && { tgt="$c"; break; }; done
-  if [ -z "$tgt" ]; then echo "SKIP $p（树里没有）"; echo "$p (not found)" >> /tmp/failed.txt; continue; fi
+  tgt=$(find_tgt "$p") || { echo "SKIP $p（树里没有）"; echo "$p (not found)" >> /tmp/failed.txt; continue; }
   echo "=== 编面板 $p  ($tgt)"
   run_make "$p" 5400 "/tmp/log-$p.txt" "$tgt/compile" || echo "$p (compile failed)" >> /tmp/failed.txt
 done
 
-# ---------- 4. 整合包 ----------
+# ---------- 3.5 失败面板重试一次（此时依赖大多已被后面的面板编出） ----------
+for p in $PANEL_DIRS; do
+  grep -q "^$p (compile failed)" /tmp/failed.txt || continue
+  tgt=$(find_tgt "$p") || continue
+  echo "=== 重试面板 $p"
+  if run_make "$p-retry" 3600 "/tmp/log-$p-retry.txt" "$tgt/compile"; then
+    sed -i "/^$p (compile failed)$/d" /tmp/failed.txt
+  fi
+done
+
+# ---------- 4. 整合包（先补编缺失的核心，保证不缺料） ----------
 for n in $BUNDLES; do
   echo "=== 打整合包 proxy-bundle-$n"
+  for d in ${BPK[$n]}; do
+    ls -d build_dir/target-*/"$d"/ipkg-*/"$d" >/dev/null 2>&1 && continue
+    tgt=$(find_tgt "$d") || { echo "  (补编跳过：$d 不在树里)"; continue; }
+    echo "  补编 $d"
+    run_make "dep-$d" 1800 "/tmp/log-dep-$d.txt" "$tgt/compile" || echo "$d (dep compile failed)" >> /tmp/failed.txt
+  done
   run_make "bundle-$n" 3000 "/tmp/log-bundle-$n.txt" "package/proxy-bundle-$n/compile" || echo "bundle-$n (failed)" >> /tmp/failed.txt
   f=$(find bin/packages -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
   if [ -n "$f" ]; then cp "$f" "$OUT/bundle/"; echo "  -> $(basename "$f") ($(du -h "$f" | cut -f1))"; fi
