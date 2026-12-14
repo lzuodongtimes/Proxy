@@ -204,7 +204,7 @@ jobs:
                 V=$(sed -n 's/^VERSION = //p' "$m" | head -1)
                 P=$(sed -n 's/^PATCHLEVEL = //p' "$m" | head -1)
                 S=$(sed -n 's/^SUBLEVEL = //p' "$m" | head -1)
-                if [ -n "$V" ] && [ -n "$P" ]; then KV="$V.$P.$S"; break; fi
+                if [ -n "$V" ] && [ -n "$P" ] && [ -n "$S" ]; then KV="$V.$P.$S"; break; fi
               fi
             done
           fi
@@ -220,66 +220,15 @@ jobs:
       - name: Build proxy packages
         run: bash "$GITHUB_WORKSPACE/scripts/build-packages.sh"
 
-      - name: Assemble per-panel bundle apks
-        # 把“面板 + 中文语言包 + 后端核心”并成单个 apk，一包一装。
-        # 这一步失败不让整条流水线变红（散包还在），只告警。
-        continue-on-error: true
+      - name: Verify per-panel bundle apks
+        # 整合包已由 build-packages.sh 在同一步里产出并拷到 $OUT/bundle，这里只核对，不再重复编。
         run: |
-          cd /tmp/pw
           OUT=/tmp/out/proxy-apks
-          mkdir -p "$OUT/bundle"
-          mkdir -p scripts
-          cp "$GITHUB_WORKSPACE/scripts/bundle.Makefile.template" scripts/ || {
-            echo "::warning::仓库里没有 bundle 模板，跳过整合包"; exit 0; }
-
-          SYS_DEPS="+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml"
-
-          gen() {
-            name="$1"; title="$2"; pkgs="$3"
-            d="package/proxy-bundle-$name"
-            mkdir -p "$d"
-            {
-              echo "BUNDLE_NAME:=proxy-bundle-$name"
-              echo "BUNDLE_TITLE:=$title"
-              echo "BUNDLE_DEPENDS:=$SYS_DEPS"
-              echo "BUNDLE_PKGS:=$pkgs"
-              echo 'include $(TOPDIR)/scripts/bundle.Makefile.template'
-            } > "$d/Makefile"
-          }
-
-          gen passwall "PassWall 整合包（含核心与中文）" "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks shadowsocks-rust simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
-          gen passwall2 "PassWall2 整合包（含核心与中文）" "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks shadowsocks-rust simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
-          gen openclash "OpenClash 整合包（含 mihomo 与中文）" "luci-app-openclash luci-i18n-openclash-zh-cn mihomo geoview"
-          gen nikki "Nikki 整合包（含 mihomo 与中文）" "luci-app-nikki luci-i18n-nikki-zh-cn nikki mihomo"
-          gen ssr-plus "SSR Plus+ 整合包（含核心与中文）" "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev chinadns-ng dns2socks microsocks v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
-          gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box"
-
-          # 元包必须出现在 .config 里，否则 make package/<名>/compile 会直接报 “No rule to make target”。
-          for n in passwall passwall2 openclash nikki ssr-plus homeproxy; do
-            grep -q "^CONFIG_PACKAGE_proxy-bundle-$n=" .config || echo "CONFIG_PACKAGE_proxy-bundle-$n=m" >> .config
-          done
-          make defconfig > /tmp/log-bundle-defconfig.txt 2>&1 || true
-          echo "=== 整合包在 .config 里的状态"
-          grep -E "^CONFIG_PACKAGE_proxy-bundle-" .config || echo "::warning::整合包未进入 .config"
-
-          for n in passwall passwall2 openclash nikki ssr-plus homeproxy; do
-            if timeout 900 make -j1 "package/proxy-bundle-$n/compile" V=s > "/tmp/log-bundle-$n.txt" 2>&1; then
-              f=$(find bin/packages -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
-              if [ -n "$f" ]; then
-                cp "$f" "$OUT/bundle/"
-                echo "  OK $n -> $(basename "$f") ($(du -h "$f" | cut -f1))"
-              else
-                echo "::warning::$n 编译通过但没找到 apk"
-              fi
-            else
-              echo "::warning::$n 整合包失败"
-              tail -30 "/tmp/log-bundle-$n.txt" | sed 's/^/    /'
-              cp "/tmp/log-bundle-$n.txt" "$OUT/diag/" 2>/dev/null || true
-            fi
-          done
-
-          echo "=== 整合包清单"
-          ls -lh "$OUT/bundle" || true
+          echo "=== 整合包清单（由 build-packages.sh 产出）"
+          ls -lh "$OUT/bundle" 2>/dev/null || true
+          n=$(ls "$OUT/bundle"/*.apk 2>/dev/null | wc -l)
+          echo "整合包数量：$n"
+          if [ "$n" -eq 0 ]; then echo "::warning::本轮没有产出任何整合包，见 diag 与 failed.txt"; fi
 
       - name: Collect apks and write install docs
         run: |
@@ -360,6 +309,7 @@ jobs:
           /etc/init.d/rpcd restart 2>/dev/null || true
           /etc/init.d/uhttpd restart 2>/dev/null || true
           echo "装完了，重新登录 LuCI 就能看到面板。同一时间只开一个代理核心。"
+          echo "建议再 reboot 一次：面板的默认配置（uci-defaults）只在开机时执行。"
           EOS
           chmod +x "$OUT/install.sh"
 
@@ -406,6 +356,7 @@ jobs:
 
           - 多个面板同时装会互相抢 nftables 规则和 53 端口，实际只能开一个。
           - 内核模块按打包时的内核编，`uname -r` 不一致就别装。
+          - 装完建议 `reboot` 一次，让面板默认配置（uci-defaults）生效。
           - `apk/` 里是散包，供高级用户单独装；`failed.txt` 是这轮没编过的包。
           EOS
 
