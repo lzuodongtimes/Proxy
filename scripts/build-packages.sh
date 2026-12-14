@@ -17,6 +17,8 @@
 #  9) #27 整合包失败的另一根因：合并进来的二进制需要的共享库（libubox/libuci/libnftnl…）不在
 #     SYS_DEPS 直列里，CheckDependencies 判缺库。现在把被合并包自己的 Depends 并集进 BUNDLE_DEPENDS。
 # 10) kmod 的 apk 落在 bin/targets/<board>/<subtarget>/packages/，不在 bin/packages——检查与收集都要看那里。
+# 11) 二进制包名≠源码目录名：simple-obfs 的包是 simple-obfs-client/server；默认开启的可选后端
+#     （haproxy/smartdns/ipt2socks）也要并进整合包，否则面板对应功能缺二进制。
 set -uo pipefail
 
 cd /tmp/pw || exit 1
@@ -80,11 +82,11 @@ gen() {
   } > "$d/Makefile"
   echo "  $name：额外并入依赖 $(echo $extra | wc -w) 个"
 }
-gen passwall  "PassWall 整合包（含核心与中文）"   "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
-gen passwall2 "PassWall2 整合包（含核心与中文）"  "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+gen passwall  "PassWall 整合包（含核心与中文）"   "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy smartdns v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+gen passwall2 "PassWall2 整合包（含核心与中文）"  "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
 gen openclash "OpenClash 整合包（含 mihomo 与中文）" "luci-app-openclash mihomo geoview"
 gen nikki     "Nikki 整合包（含 mihomo 与中文）"     "luci-app-nikki luci-i18n-nikki-zh-cn nikki mihomo"
-gen ssr-plus  "SSR Plus+ 整合包（含核心与中文）"     "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev chinadns-ng dns2socks microsocks v2ray-geoip geoview dns2tcp tcping lyaml"
+gen ssr-plus  "SSR Plus+ 整合包（含核心与中文）"     "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks v2ray-geoip geoview dns2tcp tcping lyaml"
 gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box"
 
 # ---------- 2. 裁 .config ----------
