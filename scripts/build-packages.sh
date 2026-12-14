@@ -12,12 +12,17 @@
 #  6) 合并文件必须拷 $(BUILD_DIR)/<包>/ipkg-*/<包>/ 这一层（IDIR 布局），拷 ipkg-*/ 会嵌套包名目录。
 #  7) 第一个面板要现编 Go 主机工具链+全部核心，超时放宽到 5400s；仍可能被切，
 #     所以失败面板重试一次 + 整合包阶段自动补编缺失核心，保证整合包不缺料。
+#  8) #27 实测：不带 V=s 时 include/verbose.mk 的 SILENT 会把子 make 的全部输出丢进 /dev/null，
+#     整合包失败只剩一句 ERROR 看不到原因——整合包改用 V=s -j1 编，失败时再 tail 日志。
+#  9) #27 整合包失败的另一根因：合并进来的二进制需要的共享库（libubox/libuci/libnftnl…）不在
+#     SYS_DEPS 直列里，CheckDependencies 判缺库。现在把被合并包自己的 Depends 并集进 BUNDLE_DEPENDS。
+# 10) kmod 的 apk 落在 bin/targets/<board>/<subtarget>/packages/，不在 bin/packages——检查与收集都要看那里。
 set -uo pipefail
 
 cd /tmp/pw || exit 1
 OUT=/tmp/out/proxy-apks
 DIAG=$OUT/diag
-mkdir -p "$OUT/bundle" "$DIAG"
+mkdir -p "$OUT/bundle" "$OUT/apk" "$DIAG"
 
 PANEL_DIRS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-ssr-plus luci-app-homeproxy"
 I18N="luci-i18n-passwall-zh-cn luci-i18n-passwall2-zh-cn luci-i18n-nikki-zh-cn luci-i18n-ssr-plus-zh-cn luci-i18n-homeproxy-zh-cn"
@@ -41,7 +46,8 @@ run_make() {
   echo "  => $label rc=$rc，用时 $(( $(date +%s) - start ))s"
   if [ "$rc" -ne 0 ]; then
     echo "     失败尾部："
-    grep -nE "ERROR:|Error [0-9]|failed to build" "$log" | tail -5 | sed 's/^/       /'
+    grep -nE "ERROR:|Error [0-9]|failed to build|missing dependencies" "$log" | tail -5 | sed 's/^/       /'
+    tail -25 "$log" | sed 's/^/       /'
   fi
   return $rc
 }
@@ -58,16 +64,21 @@ TMPL="$GITHUB_WORKSPACE/scripts/bundle.Makefile.template"
 [ -f "$TMPL" ] || { echo "::error::找不到 $TMPL"; exit 1; }
 SYS_DEPS="+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml"
 gen() {
-  local name="$1" title="$2" pkgs="$3" d="package/proxy-bundle-$1"
+  local name="$1" title="$2" pkgs="$3" d="package/proxy-bundle-$1" extra m
   BPK["$name"]="$pkgs"
+  # 被合并包自己的运行时依赖并集（去掉它们自身，避免 apk 再去拉已并进包里的包）
+  extra=$(awk -v pkgs="$pkgs" 'BEGIN{n=split(pkgs,a," ");for(i=1;i<=n;i++)want[a[i]]=1} /^Package: /{p=$2} /^Depends: /{if(want[p]){s=$0;sub(/^Depends: /,"",s);print s}}' tmp/.packageinfo 2>/dev/null | tr ' ' '\n' | grep -E '^\+?[a-zA-Z0-9][a-zA-Z0-9._-]*$' | sort -u)
+  for m in $pkgs; do extra=$(printf '%s\n' "$extra" | grep -vx "+$m" | grep -vx "$m"); done
+  extra=$(printf '%s\n' "$extra" | grep -v '^$' | tr '\n' ' ')
   mkdir -p "$d"
   {
     echo "BUNDLE_NAME:=proxy-bundle-$name"
     echo "BUNDLE_TITLE:=$title"
-    echo "BUNDLE_DEPENDS:=$SYS_DEPS"
+    echo "BUNDLE_DEPENDS:=$SYS_DEPS $extra"
     echo "BUNDLE_PKGS:=$pkgs"
     cat "$TMPL"
   } > "$d/Makefile"
+  echo "  $name：额外并入依赖 $(echo $extra | wc -w) 个"
 }
 gen passwall  "PassWall 整合包（含核心与中文）"   "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks simple-obfs v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
 gen passwall2 "PassWall2 整合包（含核心与中文）"  "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
@@ -122,7 +133,7 @@ for p in $PANEL_DIRS; do
   fi
 done
 
-# ---------- 4. 整合包（先补编缺失的核心，保证不缺料） ----------
+# ---------- 4. 整合包（先补编缺失的核心；V=s -j1 保证失败原因可见） ----------
 for n in $BUNDLES; do
   echo "=== 打整合包 proxy-bundle-$n"
   for d in ${BPK[$n]}; do
@@ -131,22 +142,25 @@ for n in $BUNDLES; do
     echo "  补编 $d"
     run_make "dep-$d" 1800 "/tmp/log-dep-$d.txt" "$tgt/compile" || echo "$d (dep compile failed)" >> /tmp/failed.txt
   done
-  run_make "bundle-$n" 3000 "/tmp/log-bundle-$n.txt" "package/proxy-bundle-$n/compile" || echo "bundle-$n (failed)" >> /tmp/failed.txt
-  f=$(find bin/packages -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
+  run_make "bundle-$n" 3000 "/tmp/log-bundle-$n.txt" V=s -j1 "package/proxy-bundle-$n/compile" || echo "bundle-$n (failed)" >> /tmp/failed.txt
+  f=$(find bin/packages bin/targets -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
   if [ -n "$f" ]; then cp "$f" "$OUT/bundle/"; echo "  -> $(basename "$f") ($(du -h "$f" | cut -f1))"; fi
 done
 
 echo "=== 面板/核心 apk 到位情况"
 for p in $PANEL_DIRS $I18N $CORES $KMODS; do
-  if find bin/packages -name "$p-*.apk" 2>/dev/null | grep -q .; then echo "  OK $p"; else echo "  缺 $p"; echo "$p (missing)" >> /tmp/failed.txt; fi
+  if find bin/packages bin/targets -name "$p-*.apk" 2>/dev/null | grep -q .; then echo "  OK $p"; else echo "  缺 $p"; echo "$p (missing)" >> /tmp/failed.txt; fi
 done
+
+# kmod 的 apk 在 bin/targets 下，统一收进散包目录，供设备补装系统依赖
+find bin/targets -name '*.apk' -exec cp -n {} "$OUT/apk/" \; 2>/dev/null || true
 
 echo "=== 整合包清单"
 ls -lh "$OUT/bundle" 2>/dev/null || true
 echo "=== 失败清单"
 cat /tmp/failed.txt 2>/dev/null || true
 
-{ df -h / /tmp; echo; du -sh build_dir staging_dir bin dl 2>/dev/null; echo; echo "apk 总数: $(find bin/packages -name '*.apk' | wc -l)"; } > "$DIAG/df-final.txt" 2>&1 || true
+{ df -h / /tmp; echo; du -sh build_dir staging_dir bin dl 2>/dev/null; echo; echo "apk 总数: $(find bin/packages bin/targets -name '*.apk' | wc -l)"; } > "$DIAG/df-final.txt" 2>&1 || true
 dmesg 2>/dev/null | grep -iE 'no space|ext4|out of memory|killed process' | tail -30 > "$DIAG/dmesg.txt" 2>/dev/null || true
 cp /tmp/failed.txt "$DIAG/" 2>/dev/null || true
 cp /tmp/log-*.txt "$DIAG/" 2>/dev/null || true
