@@ -1,13 +1,18 @@
 # 通用“面板整合包”模板：把多个已编译包的文件并进单个 apk。
 #
-# 用法：在 package/<目录>/Makefile 里定义下面四个变量后 include 本文件。
+# 用法：在 package/<目录>/Makefile 里定义下面四个变量后，把本文件内容直接内联进去。
+#   不要只写一行 include：扫描器只 grep Makefile 文本里的 “call BuildPackage”，
+#   不展开 include，单独一行 include 永远不被认成包（报 No rule to make target）。
 #   BUNDLE_NAME     = proxy-bundle-passwall
 #   BUNDLE_TITLE    = PassWall 整合包（含核心与中文）
 #   BUNDLE_DEPENDS  = +luci-base +kmod-tun ...（只列系统级依赖，由设备源提供）
 #   BUNDLE_PKGS     = luci-app-passwall luci-i18n-passwall-zh-cn xray-core ...（要并进包里的已编译包）
 #
-# 原理：同一构建树里，每个包编译后文件都在 $(BUILD_DIR)/<包名>/ipkg-*/ 下。
-# 本包本身不编任何代码，只在 install 阶段把这些目录整棵拷进来，
+# 原理：同一构建树里，每个包编译后的文件在
+#   $(BUILD_DIR)/<包名>/ipkg-<架构>/<包名>/
+# 注意 ipkg-* 下面还有一层包名目录（include/package-pack.mk 的 IDIR_$(1)），
+# 直接拷 ipkg-*/ 会把包名目录整个嵌套进包根，所有路径全错——必须拷到 ipkg-*/<包名>/。
+# 本包本身不编任何代码，只在 install 阶段把这些目录的内容整棵拷进来，
 # 于是产出的 .apk 自带全部文件，装的时候不需要再拉我们自己的散包。
 #
 # 某个依赖没编出来时只跳过并告警，不整个包失败（保证面板本体能出包）；
@@ -38,12 +43,14 @@ define Package/$(BUNDLE_NAME)/install
 	echo "合并 $(words $(BUNDLE_PKGS)) 个包到 $(BUNDLE_NAME)"; \
 	miss=""; \
 	for d in $(BUNDLE_PKGS); do \
-	  src=$$(ls -d $(BUILD_DIR)/$$d/ipkg-* 2>/dev/null | head -1); \
+	  src=$$(ls -d $(BUILD_DIR)/$$d/ipkg-*/$$d 2>/dev/null | head -1); \
 	  if [ -z "$$src" ]; then echo "  - $$d 没有编译产物，跳过" >&2; miss="$$miss $$d"; continue; fi; \
 	  n=$$(find $$src -type f | wc -l); \
 	  echo "  + $$d ($$n 个文件)"; \
 	  $(CP) $$src/. $(1)/; \
+	  if [ -d $(1)/rootfs-overlay ]; then $(CP) $(1)/rootfs-overlay/. $(1)/; rm -rf $(1)/rootfs-overlay; fi; \
 	done; \
+	rm -rf $(1)/CONTROL $(1)/lib/apk/packages; \
 	if [ -n "$$miss" ]; then echo "bundle: 缺以下包，本 apk 不含它们:$$miss" >&2; fi
 endef
 

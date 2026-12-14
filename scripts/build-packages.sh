@@ -9,6 +9,9 @@
 #     “call BuildPackage”），会报 No rule to make target——所以把模板内容直接内联进生成的 Makefile。
 #  4) 新增 package 目录后必须删掉 tmp/.packageinfo 强制重扫，否则新符号不会进 .config。
 #  5) openclash 不用 luci.mk，它没有独立的 luci-i18n-openclash-zh-cn 包，翻译内置在面板包里。
+#  6) 合并文件必须拷 $(BUILD_DIR)/<包>/ipkg-*/<包>/ 这一层（IDIR 布局），拷 ipkg-*/ 会嵌套包名目录。
+#  7) 第一个面板要现编 Go 主机工具链+全部核心，4500s 不够；第一个整合包要补编 ruby/yq/sqlite3 等
+#     系统依赖，1500s 不够。超时放宽到 5400s / 3000s。
 set -uo pipefail
 
 cd /tmp/pw || exit 1
@@ -100,13 +103,13 @@ for p in $PANEL_DIRS; do
   for c in "package/$p" package/feeds/*/"$p"; do [ -d "$c" ] && { tgt="$c"; break; }; done
   if [ -z "$tgt" ]; then echo "SKIP $p（树里没有）"; echo "$p (not found)" >> /tmp/failed.txt; continue; fi
   echo "=== 编面板 $p  ($tgt)"
-  run_make "$p" 4500 "/tmp/log-$p.txt" "$tgt/compile" || echo "$p (compile failed)" >> /tmp/failed.txt
+  run_make "$p" 5400 "/tmp/log-$p.txt" "$tgt/compile" || echo "$p (compile failed)" >> /tmp/failed.txt
 done
 
 # ---------- 4. 整合包 ----------
 for n in $BUNDLES; do
   echo "=== 打整合包 proxy-bundle-$n"
-  run_make "bundle-$n" 1500 "/tmp/log-bundle-$n.txt" "package/proxy-bundle-$n/compile" || echo "bundle-$n (failed)" >> /tmp/failed.txt
+  run_make "bundle-$n" 3000 "/tmp/log-bundle-$n.txt" "package/proxy-bundle-$n/compile" || echo "bundle-$n (failed)" >> /tmp/failed.txt
   f=$(find bin/packages -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
   if [ -n "$f" ]; then cp "$f" "$OUT/bundle/"; echo "  -> $(basename "$f") ($(du -h "$f" | cut -f1))"; fi
 done
