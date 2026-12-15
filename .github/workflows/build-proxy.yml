@@ -449,32 +449,28 @@ jobs:
               ;;
           esac
           NOTES=/tmp/notes.md
-          APK_DIR=/tmp/out/proxy-apks/apk
           BUNDLE_DIR=/tmp/out/proxy-apks/bundle
           ROOT_DIR=/tmp/out/proxy-apks
           {
             cat "$ROOT_DIR/build-info.txt"
-            echo "散包：$(ls "$APK_DIR"/*.apk 2>/dev/null | wc -l)　整合包：$(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)"
+            echo "整合包：$(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)（本 release 只放整合包，不提供散包）"
             echo
-            echo "装之前先把 apk-signing-key.pem 放到 /etc/apk/keys/。"
+            echo "手动安装（不装证书公钥，用 --allow-untrusted）："
+            echo "  apk add --allow-untrusted ./proxy-bundle-<面板>-*.apk"
+            echo "同一时间只能开一个面板；内核须与上面 build-info 一致。"
             echo
             echo "没编过的包："
             cat /tmp/failed.txt 2>/dev/null || echo "（无）"
           } > "$NOTES"
 
+          # 只发布 6 个整合包：散包、签名证书、README、install.sh、索引一律不上传。
           FILES=()
           for f in "$BUNDLE_DIR"/*.apk; do [ -s "$f" ] && FILES+=("$f"); done
-          for f in "$APK_DIR"/*.apk; do [ -s "$f" ] && FILES+=("$f"); done
-          # 用 -s（非空）而非 -f：failed.txt 在零失败时是 0 字节，GitHub 资源接口
-          # 拒绝空文件并报 "HTTP 400: Bad Content-Length"，会拖累整批 upload 失败。
-          for f in "$APK_DIR/packages.adb" install.sh README.md build-info.txt failed.txt apk-signing-key.pem; do
-            [ -s "$ROOT_DIR/$f" ] && FILES+=("$ROOT_DIR/$f")
-          done
           if [ "${#FILES[@]}" -eq 0 ]; then
-            echo "::error::没有可发布的 apk，拒绝发布"
+            echo "::error::没有可发布的整合包，拒绝发布"
             exit 1
           fi
-          echo "发布 ${#FILES[@]} 个独立资产"
+          echo "发布 ${#FILES[@]} 个整合包"
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
@@ -482,4 +478,14 @@ jobs:
           else
             gh release create "$TAG" "${FILES[@]}" --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           fi
+
+          # 清理 release 上遗留的非整合包资产（旧版曾上传散包/证书/索引），
+          # 保证 release 永远只有 proxy-bundle-*.apk。GITHUB_TOKEN 有 contents:write 权限。
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
+            --jq '.assets[]? | select(.name | startswith("proxy-bundle-") | not) | .id' 2>/dev/null \
+          | while read -r aid; do
+              [ -n "$aid" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$aid" >/dev/null 2>&1 || true
+            done
+          echo "release 清理完成，当前资产："
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null
 
