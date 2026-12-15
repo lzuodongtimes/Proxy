@@ -138,6 +138,27 @@ jobs:
           make -j"$(nproc)" tools/install
           make -j"$(nproc)" toolchain/install
 
+      - name: Build kernel (kmods must match the device kernel)
+        run: |
+          cd /tmp/pw
+          # 关键：luci-app-passwall 等依赖 kmod-nft-* / gpio-button-hotplug 内核模块，
+          # 必须先编出内核与其头文件，否则编面板时 kmod 一律 failed to build。
+          # 与 an758x 成功线保持一致。
+          if make -j"$(nproc)" target/linux/compile > /tmp/log-kernel.txt 2>&1; then
+            echo "内核编译成功"
+          else
+            echo "::warning::内核编译失败，下面单线程 V=sc 重跑，把真实报错打全"
+            if make -j1 target/linux/compile V=sc > /tmp/log-kernel2.txt 2>&1; then
+              echo "单线程重跑成功"
+            else
+              echo "=== 单线程重跑日志尾部"
+              tail -80 /tmp/log-kernel2.txt
+              echo "::error::内核编译失败（完整日志见 artifact 的 log-kernel*.txt）"
+              exit 1
+            fi
+          fi
+          df -h /
+
       - name: Resolve kernel version
         run: |
           cd /tmp/pw
