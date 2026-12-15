@@ -1,7 +1,7 @@
 name: Build proxy LuCI packages for RTL9617C (apk / aarch64_cortex-a53)
 
 # 为 lzuodongtimes/Action--rtl9617c-OpenWrt 的固件编译 6 个代理面板整合包。
-# 源码用该仓库的镜像快照（lyq1996/rtl9617c-openwrt @ refactor），保证与固件同源。
+# 源码直接克隆 lyq1996/rtl9617c-openwrt @ refactor（固件同源），feeds 在线更新。
 # 架构 aarch64_cortex-a53、内核 6.18、apk 体系，与 an758x 一致，但固件源不同，故独立 release。
 # 不签名：装包一律 apk add --allow-untrusted /tmp/proxy-bundle-*.apk。
 
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       rtl_ref:
-        description: 固件仓库快照 tag 对应的源码分支（仅记录用，实际从镜像快照解包）
+        description: 源码分支（lyq1996/rtl9617c-openwrt，默认 refactor；留空用默认）
         required: false
         default: refactor
   schedule:
@@ -33,10 +33,8 @@ jobs:
       FW_TARGET: rtl9617c
       SOC: rtl9617c
       RTL_REPO: lzuodongtimes/Action--rtl9617c-OpenWrt
-      MIRROR_TAG: mirror-rtl9617c-openwrt
-      MIRROR_ASSET: openwrt-src.tar.gz
-      PKG_MIRROR_TAG: mirror-rtl9617c-packages
-      PKG_MIRROR_ASSET: packages-src.tar.gz
+      SRC_REPO: lyq1996/rtl9617c-openwrt
+      SRC_REF: ${{ inputs.rtl_ref || 'refactor' }}
       TZ: Asia/Shanghai
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -73,34 +71,19 @@ jobs:
             xxd zlib1g-dev zstd zip
           sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
 
-      - name: 从镜像快照解包 rtl9617c 源码到 /tmp/pw
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 克隆 rtl9617c 源码到 /tmp/pw
         run: |
           set -euo pipefail
-          mkdir -p /tmp/pw
-          gh release download "$MIRROR_TAG" --repo "$RTL_REPO" --pattern "$MIRROR_ASSET" --dir /tmp
-          tar -xzf "/tmp/$MIRROR_ASSET" -C /tmp
-          # 快照解压出 openwrt/，移到 /tmp/pw（build-packages.sh 硬编码这个路径）
-          [ -d /tmp/openwrt ] || { echo "::error::快照里没有 openwrt/ 目录"; ls -la /tmp; exit 1; }
           rm -rf /tmp/pw
-          mv /tmp/openwrt /tmp/pw
+          git clone --depth 1 -b "$SRC_REF" "https://github.com/$SRC_REPO.git" /tmp/pw
           cd /tmp/pw
-          echo "源码快照提交: $(git rev-parse --short HEAD 2>/dev/null || echo 'unknown')"
-
-          # rtl9617c 固件仓库的 packages feed 快照（含专属插件；我们主要借它的 luci feed 一致性）
-          gh release download "$PKG_MIRROR_TAG" --repo "$RTL_REPO" --pattern "$PKG_MIRROR_ASSET" --dir /tmp
-          tar -xzf "/tmp/$PKG_MIRROR_ASSET" -C /tmp
-          [ -d /tmp/packages ] && mv /tmp/packages /tmp/packages-src || true
+          echo "源码提交: $(git rev-parse --short HEAD)"
+          [ -f feeds.conf.default ] || { echo "::error::源仓库没有 feeds.conf.default"; exit 1; }
 
       - name: 加 small feed 并更新
         run: |
           cd /tmp/pw
-          # rtl9617c feed 用本地快照，避免联网
-          sed -i '\|^src-git rtl9617c |d' feeds.conf.default
-          if [ -d /tmp/packages-src ]; then
-            echo "src-link rtl9617c /tmp/packages-src" >> feeds.conf.default
-          fi
+          # 源仓库自带 rtl9617c / rtl9617c_toys feed（crysister），保留在线拉取
           # kenzok8/small：6 面板 + xray/sing-box/mihomo 核心二进制
           grep -q 'src-git small ' feeds.conf.default || echo 'src-git small https://github.com/kenzok8/small.git' >> feeds.conf.default
           ./scripts/feeds update -a
@@ -200,7 +183,7 @@ jobs:
           ROOT_DIR=/tmp/out/proxy-apks
           {
             echo "RTL9617C 代理面板整合包（apk / aarch64_cortex-a53 / 内核 ${KV}）"
-            echo "源码: ${RTL_REPO} 镜像快照，与固件同源。"
+            echo "源码: lyq1996/rtl9617c-openwrt @ ${SRC_REF}，与固件同源（在线克隆）。"
             echo "整合包: $(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)（只放整合包，不提供散包）"
             echo "架构 aarch64_cortex-a53、apk 体系，与 an758x 通用；本 release 依赖按 RTL9617C 固件校准。"
             echo
