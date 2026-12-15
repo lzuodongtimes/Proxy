@@ -74,12 +74,12 @@ mkdir -p "$PKG_DIR"
 file "$PKG_DIR/subs-check"
 ls -lh "$PKG_DIR/subs-check"
 
-echo "=== 6. 组装安装包（二进制 + 配置 + procd 启动脚本 + install.sh + README）"
-cp -f "$SCRIPT_DIR/rootfs/install.sh" "$PKG_DIR/install.sh"
+echo "=== 6. 组装安装包（二进制 + 配置 + procd 启动脚本 + subs-check.sh + README）"
+cp -f "$SCRIPT_DIR/rootfs/subs-check.sh" "$PKG_DIR/subs-check.sh"
 cp -f "$SCRIPT_DIR/rootfs/subs-check.init" "$PKG_DIR/subs-check.init"
 cp -f "$SCRIPT_DIR/rootfs/config.yaml" "$PKG_DIR/config.yaml"
 cp -f "$SCRIPT_DIR/rootfs/README.md" "$PKG_DIR/README.md"
-chmod 755 "$PKG_DIR/install.sh"
+chmod 755 "$PKG_DIR/subs-check.sh"
 
 TARBALL="$DIST/subs-check-lean-${ARCH}.tar.gz"
 tar --owner=0 --group=0 -czf "$TARBALL" -C "$DIST" subs-check-lean
@@ -95,7 +95,7 @@ echo "=== 7. 生成 Release 说明（含安装方法与订阅地址）"
   echo
   echo "- 上游版本：\`${VERSION}\`（提交 \`${COMMIT}\`）"
   echo "- 目标架构：\`linux/${ARCH}\`（静态链接，CGO 关闭；光猫 / OpenWrt 直接可跑）"
-  echo "- Release 资产：\`subs-check-lean-${ARCH}.tar.gz\` 及 \`.sha256\`；包内文件：\`subs-check\`（程序）、\`install.sh\`（一键安装脚本）、\`config.yaml\`（默认配置）、\`subs-check.init\`（procd 启动脚本）、\`README.md\`"
+  echo "- Release 资产：\`subs-check-lean-${ARCH}.tar.gz\` 及 \`.sha256\`；包内文件：\`subs-check\`（程序）、\`subs-check.sh\`（一键安装脚本）、\`config.yaml\`（默认配置）、\`subs-check.init\`（procd 启动脚本）、\`README.md\`"
   echo
   tail -n +2 "$SCRIPT_DIR/rootfs/README.md"
   echo

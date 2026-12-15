@@ -35,23 +35,23 @@ Actions → `Build proxy LuCI packages (apk / airoha)` → Run workflow。
 [beck-8/subs-check](https://github.com/beck-8/subs-check) 的精简版：去掉内嵌的 Node.js 24 + Sub-Store（二进制从 116MB 降到约 70MB），保留节点检测、测速、Web 控制面板和 mihomo 内核；程序自带把节点转成分享链接并生成 `base64.txt` 的能力（小火箭可用）。日志和检测结果都写 `/tmp` 内存盘，不写 NAND。
 
 - 构建：Actions → `Build lean subs-check for optical modem` → Run workflow（可选 `subs_check_ref`、`arch=arm64/amd64`；每次现场下载最新上游源码并打精简补丁）。
-- 产物：Release `subs-check-lean-<arch>` 下的 `subs-check-lean-<arch>.tar.gz`，内含 `subs-check`、`install.sh`、`config.yaml`、`subs-check.init`（procd 启动脚本）、`README.md`。
+- 产物：Release `subs-check-lean-<arch>` 下的 `subs-check-lean-<arch>.tar.gz`，内含 `subs-check`、`subs-check.sh`、`config.yaml`、`subs-check.init`（procd 启动脚本）、`README.md`。
 
 ### 安装方法
 
 SSH 登录光猫（root）执行这一条：自动下载 → 解压 → 安装到 `/subs-check` 并设为开机自启 → 安装完自动删除压缩包。
 
-脚本支持交互菜单：`sh install.sh` 会给出选项 **1) 安装 2) 卸载 0) 退出**；也可以直接带参数 `sh install.sh install` / `sh install.sh uninstall`。
-安装后管理脚本会保存为 `/subs-check/manage.sh`，以后运行 `sh /subs-check/manage.sh` 选 2 即可卸载。
+脚本 `subs-check.sh` 支持交互菜单：`sh subs-check.sh` 会给出选项 **1) 安装 2) 卸载 0) 退出**；也可以直接带参数 `sh subs-check.sh install` / `sh subs-check.sh uninstall`。
+安装后脚本会保存为 `/subs-check/subs-check.sh`（同名），以后运行 `sh /subs-check/subs-check.sh` 选 2 即可卸载。
 
 ```sh
-cd /tmp && wget -q https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz -O subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh install
+cd /tmp && wget -q https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz -O subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh install
 ```
 
 若 wget 不支持 https，可用 curl：
 
 ```sh
-cd /tmp && curl -fL -o subs-check-lean-arm64.tar.gz https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh install
+cd /tmp && curl -fL -o subs-check-lean-arm64.tar.gz https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh install
 ```
 
 ### 手动上传安装（先把压缩包装到光猫再装）
@@ -66,10 +66,10 @@ scp subs-check-lean-arm64.tar.gz root@光猫IP:/tmp/
 （也可以用 WinSCP、FinalShell、光猫网页终端等方式上传到 `/tmp`。）然后 SSH 登录光猫（root）执行：
 
 ```sh
-cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh install
+cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh install
 ```
 
-装完同样自动删除 `/tmp/subs-check-lean` 解压目录和压缩包；压缩包传在别的目录（比如 U 盘）时，`cd` 过去解压并执行 `sh subs-check-lean/install.sh` 即可。
+装完同样自动删除 `/tmp/subs-check-lean` 解压目录和压缩包；压缩包传在别的目录（比如 U 盘）时，`cd` 过去解压并执行 `sh subs-check-lean/subs-check.sh` 即可。
 
 ### 安装后的配置与订阅地址
 
@@ -86,12 +86,12 @@ cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.s
 
 ### 一键卸载
 
-方式一（菜单）：运行 `sh /subs-check/manage.sh`，输入 `2` 回车。
+方式一（菜单）：运行 `sh /subs-check/subs-check.sh`，输入 `2` 回车。
 
 方式二（一条命令）：
 
 ```sh
-sh /subs-check/manage.sh uninstall 2>/dev/null || { /etc/init.d/subs-check stop 2>/dev/null; /etc/init.d/subs-check disable 2>/dev/null; rm -rf /subs-check /etc/init.d/subs-check /tmp/subs-check.log* /tmp/subs-check-gin.log* /tmp/subs-check-output /tmp/subs-check-lean*; }
+sh /subs-check/subs-check.sh uninstall 2>/dev/null || { /etc/init.d/subs-check stop 2>/dev/null; /etc/init.d/subs-check disable 2>/dev/null; rm -rf /subs-check /etc/init.d/subs-check /tmp/subs-check.log* /tmp/subs-check-gin.log* /tmp/subs-check-output /tmp/subs-check-lean*; }
 ```
 
 效果：只停止本服务并删除本程序自己的文件（`/subs-check`、`/etc/init.d/subs-check`、`/tmp` 下的 `subs-check` 日志和检测结果），**不修改防火墙、不碰其他插件/脚本和系统文件**，不影响光猫上其他程序正常运行。

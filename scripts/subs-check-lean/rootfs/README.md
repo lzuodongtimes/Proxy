@@ -8,19 +8,19 @@
 
 在光猫 SSH（root）里执行一条命令：自动下载、解压、安装到 `/subs-check`、注册开机自启，装完删除压缩包。
 
-脚本支持交互菜单：`sh install.sh` 会给出选项 **1) 安装 2) 卸载 0) 退出**；也可以直接带参数 `sh install.sh install` / `sh install.sh uninstall`。
-安装后管理脚本会保存为 `/subs-check/manage.sh`，以后运行 `sh /subs-check/manage.sh` 选 2 即可卸载。
+脚本 `subs-check.sh` 支持交互菜单：`sh subs-check.sh` 会给出选项 **1) 安装 2) 卸载 0) 退出**；也可以直接带参数 `sh subs-check.sh install` / `sh subs-check.sh uninstall`。
+安装后脚本会保存为 `/subs-check/subs-check.sh`（同名），以后运行 `sh /subs-check/subs-check.sh` 选 2 即可卸载。
 
 arm64（光猫）：
 
 ```sh
-cd /tmp && wget -q https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh install
+cd /tmp && wget -q https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh install
 ```
 
 如果光猫上没有 wget 支持 https，可改用 curl：
 
 ```sh
-cd /tmp && curl -fL -o subs-check-lean-arm64.tar.gz https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh install
+cd /tmp && curl -fL -o subs-check-lean-arm64.tar.gz https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh install
 ```
 
 ## 手动上传安装（先把压缩包装到光猫再装）
@@ -37,11 +37,11 @@ scp subs-check-lean-arm64.tar.gz root@光猫IP:/tmp/
 然后 SSH 登录光猫（root）执行：
 
 ```sh
-cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh install
+cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh install
 ```
 
 安装脚本会自动装到 `/subs-check`、设为开机自启，并在装完后删除 `/tmp/subs-check-lean` 解压目录和压缩包。
-如果压缩包传在别的目录（比如 U 盘挂载点），`cd` 到那个目录解压后执行 `sh subs-check-lean/install.sh` 即可，压缩包同样会被删除。
+如果压缩包传在别的目录（比如 U 盘挂载点），`cd` 到那个目录解压后执行 `sh subs-check-lean/subs-check.sh` 即可，压缩包同样会被删除。
 
 ## 安装后
 
@@ -58,12 +58,12 @@ cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.s
 
 ## 一键卸载
 
-方式一（菜单）：运行 `sh /subs-check/manage.sh`，输入 `2` 回车。
+方式一（菜单）：运行 `sh /subs-check/subs-check.sh`，输入 `2` 回车。
 
 方式二（一条命令）：
 
 ```sh
-sh /subs-check/manage.sh uninstall 2>/dev/null || { /etc/init.d/subs-check stop 2>/dev/null; /etc/init.d/subs-check disable 2>/dev/null; rm -rf /subs-check /etc/init.d/subs-check /tmp/subs-check.log* /tmp/subs-check-gin.log* /tmp/subs-check-output /tmp/subs-check-lean*; }
+sh /subs-check/subs-check.sh uninstall 2>/dev/null || { /etc/init.d/subs-check stop 2>/dev/null; /etc/init.d/subs-check disable 2>/dev/null; rm -rf /subs-check /etc/init.d/subs-check /tmp/subs-check.log* /tmp/subs-check-gin.log* /tmp/subs-check-output /tmp/subs-check-lean*; }
 ```
 
 效果：只停止本服务并删除本程序自己的文件（`/subs-check`、`/etc/init.d/subs-check`、`/tmp` 下的 `subs-check` 日志和检测结果），**不修改防火墙、不碰其他插件/脚本和系统文件**，不影响光猫上其他程序正常运行。
