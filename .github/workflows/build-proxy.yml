@@ -463,10 +463,12 @@ jobs:
           } > "$NOTES"
 
           FILES=()
-          for f in "$BUNDLE_DIR"/*.apk; do [ -f "$f" ] && FILES+=("$f"); done
-          for f in "$APK_DIR"/*.apk; do [ -f "$f" ] && FILES+=("$f"); done
+          for f in "$BUNDLE_DIR"/*.apk; do [ -s "$f" ] && FILES+=("$f"); done
+          for f in "$APK_DIR"/*.apk; do [ -s "$f" ] && FILES+=("$f"); done
+          # 用 -s（非空）而非 -f：failed.txt 在零失败时是 0 字节，GitHub 资源接口
+          # 拒绝空文件并报 "HTTP 400: Bad Content-Length"，会拖累整批 upload 失败。
           for f in "$APK_DIR/packages.adb" install.sh README.md build-info.txt failed.txt apk-signing-key.pem; do
-            [ -f "$ROOT_DIR/$f" ] && FILES+=("$ROOT_DIR/$f")
+            [ -s "$ROOT_DIR/$f" ] && FILES+=("$ROOT_DIR/$f")
           done
           if [ "${#FILES[@]}" -eq 0 ]; then
             echo "::error::没有可发布的 apk，拒绝发布"
@@ -480,3 +482,4 @@ jobs:
           else
             gh release create "$TAG" "${FILES[@]}" --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
           fi
+
