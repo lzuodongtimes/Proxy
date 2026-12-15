@@ -1,7 +1,8 @@
 name: Build proxy LuCI packages for RTL9617C (apk / aarch64_cortex-a53)
 
-# 为 lzuodongtimes/Action-rtl9617c 的固件编译 6 个代理面板整合包。
-# 源码直接克隆 lyq1996/rtl9617c-openwrt @ refactor（固件同源），feeds 在线更新。
+# 为 RTL9617C 固件编译 6 个代理面板整合包。
+# 源码克隆 lyq1996/rtl9617c-openwrt @ refactor（固件同源），feeds 在线更新，基准 config 内联。
+# 整个 workflow 不引用任何「固件 Action 仓库」名称——它们改名/删除都不影响本编译。
 # 架构 aarch64_cortex-a53、内核 6.18、apk 体系，与 an758x 一致，但固件源不同，故独立 release。
 # 不签名：装包一律 apk add --allow-untrusted /tmp/proxy-bundle-*.apk。
 
@@ -32,7 +33,6 @@ jobs:
     env:
       FW_TARGET: rtl9617c
       SOC: rtl9617c
-      RTL_REPO: lzuodongtimes/Action-rtl9617c
       SRC_REPO: lyq1996/rtl9617c-openwrt
       SRC_REF: ${{ inputs.rtl_ref || 'refactor' }}
       TZ: Asia/Shanghai
@@ -104,9 +104,16 @@ jobs:
       - name: 准备基础 config（签名密钥）
         run: |
           cd /tmp/pw
-          # 用固件仓库的 rtl9617c 基准配置，保证 target 与固件一致
-          curl -fsSL "https://raw.githubusercontent.com/$RTL_REPO/main/configs/rtl9617c.config" -o /tmp/rtl.config
-          cp /tmp/rtl.config .config
+          # 基准 config 内联在本 workflow，不依赖任何外部固件仓库——
+          # 固件 Action 仓库改名/删除都不影响编译。只保留 target 关键项，
+          # 其余包组合由 build-packages-rtl9617c.sh 重新裁剪决定。
+          cat > .config <<'RTL_CONFIG'
+          CONFIG_TARGET_rtl9617c=y
+          CONFIG_TARGET_rtl9617c_generic=y
+          CONFIG_TARGET_MULTI_PROFILE=y
+          CONFIG_TARGET_PER_DEVICE_ROOTFS=y
+          CONFIG_LUCI_LANG_zh_Hans=y
+          RTL_CONFIG
           # 强制 apk 体系
           sed -i 's|^# *CONFIG_USE_APK is not set|CONFIG_USE_APK=y|' .config
           grep -q '^CONFIG_USE_APK=y' .config || echo 'CONFIG_USE_APK=y' >> .config
