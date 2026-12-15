@@ -1,4 +1,4 @@
-name: Build proxy LuCI packages for airoha-an758x (apk / aarch64_cortex-a53)
+name: Build proxy LuCI packages for airoha-an758x
 
 on:
   workflow_dispatch:
