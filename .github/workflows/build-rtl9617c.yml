@@ -1,6 +1,6 @@
 name: Build proxy LuCI packages for RTL9617C (apk / aarch64_cortex-a53)
 
-# 为 lzuodongtimes/Action--rtl9617c-OpenWrt 的固件编译 6 个代理面板整合包。
+# 为 lzuodongtimes/Action-rtl9617c 的固件编译 6 个代理面板整合包。
 # 源码直接克隆 lyq1996/rtl9617c-openwrt @ refactor（固件同源），feeds 在线更新。
 # 架构 aarch64_cortex-a53、内核 6.18、apk 体系，与 an758x 一致，但固件源不同，故独立 release。
 # 不签名：装包一律 apk add --allow-untrusted /tmp/proxy-bundle-*.apk。
@@ -32,7 +32,7 @@ jobs:
     env:
       FW_TARGET: rtl9617c
       SOC: rtl9617c
-      RTL_REPO: lzuodongtimes/Action--rtl9617c-OpenWrt
+      RTL_REPO: lzuodongtimes/Action-rtl9617c
       SRC_REPO: lyq1996/rtl9617c-openwrt
       SRC_REF: ${{ inputs.rtl_ref || 'refactor' }}
       TZ: Asia/Shanghai
@@ -80,12 +80,19 @@ jobs:
           echo "源码提交: $(git rev-parse --short HEAD)"
           [ -f feeds.conf.default ] || { echo "::error::源仓库没有 feeds.conf.default"; exit 1; }
 
-      - name: 加 small feed 并更新
+      - name: 配置 feeds（精简 + immortalwrt 基础 feed）
         run: |
           cd /tmp/pw
-          # 源仓库自带 rtl9617c / rtl9617c_toys feed（crysister），保留在线拉取
-          # kenzok8/small：6 面板 + xray/sing-box/mihomo 核心二进制
-          grep -q 'src-git small ' feeds.conf.default || echo 'src-git small https://github.com/kenzok8/small.git' >> feeds.conf.default
+          # 源仓库默认 feeds 会触发 kconfig 循环依赖（video 的 qt5/qt6、rtl9617c 的 fttr/qos-v2、
+          # small 的 homeproxy<->sing-box），实测 make tools/install 直接 Error 2。
+          # 只保留编译 6 面板真正需要的基础 feed：packages + luci（用 immortalwrt 版，与 an758x 成功线
+          # 一致，homeproxy 依赖写法不与 small 的 sing-box 成环）+ small（面板与核心二进制）。
+          # kmod 依赖由设备固件源提供，rtl9617c/video/telephony/toys feed 不需要，全部去掉。
+          cat > feeds.conf.default <<'FEEDS'
+          src-git packages https://github.com/immortalwrt/packages.git
+          src-git luci https://github.com/immortalwrt/luci.git
+          src-git small https://github.com/kenzok8/small.git
+          FEEDS
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           echo "=== 关键包落地检查 ==="
