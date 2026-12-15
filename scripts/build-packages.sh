@@ -26,6 +26,14 @@ OUT=/tmp/out/proxy-apks
 DIAG=$OUT/diag
 mkdir -p "$OUT/bundle" "$OUT/apk" "$DIAG"
 
+# 12) 整合包合并脚本放到构建树顶层（$(TOPDIR)），供元包 install 配方调用。
+# 合并逻辑必须在独立脚本里：元包 install 配方经 BuildPackage 的 $(eval) 展开两次，
+# 配方内写 $$d 这类 shell 变量会被 make 二次吃掉（$$src -> "rc"），实测六个包全挂。
+# 脚本是独立文件，内部 shell 变量不受 make 展开影响；配方只传单 $ 的 make 变量。
+[ -f "$GITHUB_WORKSPACE/scripts/merge-bundle.sh" ] || { echo "::error::找不到 scripts/merge-bundle.sh"; exit 1; }
+cp "$GITHUB_WORKSPACE/scripts/merge-bundle.sh" /tmp/pw/merge-bundle.sh
+chmod +x /tmp/pw/merge-bundle.sh
+
 PANEL_DIRS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-ssr-plus luci-app-homeproxy"
 I18N="luci-i18n-passwall-zh-cn luci-i18n-passwall2-zh-cn luci-i18n-nikki-zh-cn luci-i18n-ssr-plus-zh-cn luci-i18n-homeproxy-zh-cn"
 CORES="xray-core sing-box mihomo nikki"
