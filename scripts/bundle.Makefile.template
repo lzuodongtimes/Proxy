@@ -12,8 +12,19 @@
 #   $(BUILD_DIR)/<包名>/ipkg-<架构>/<包名>/
 # 注意 ipkg-* 下面还有一层包名目录（include/package-pack.mk 的 IDIR_$(1)），
 # 直接拷 ipkg-*/ 会把包名目录整个嵌套进包根，所有路径全错——必须拷到 ipkg-*/<包名>/。
-# 本包本身不编任何代码，只在 install 阶段把这些目录的内容整棵拷进来，
+# 本包本身不编任何代码，只在 install 阶段调用 merge-bundle.sh 把这些目录整棵拷进来，
 # 于是产出的 .apk 自带全部文件，装的时候不需要再拉我们自己的散包。
+#
+# 【重要：为什么合并逻辑放进独立脚本】
+# 元包通过 $(eval $(call BuildPackage,...)) 生成，install 配方会经历两次 make 展开
+# （普通包只有一次）。旧版把 shell 循环写在配方里用 $$d / $$src：
+#   第一次展开 $$ -> $ 得到 $d；第二次 make 把 $d 当 make 变量展开成空；
+#   $$src -> $src -> $s(未定义,空)+"rc" = "rc"，于是 cp: cannot stat 'rc/.'，
+#   六个整合包全部编译失败。
+# 现在配方里只调用独立脚本，传的都是单 $ 的 make 变量（$(BUILD_DIR)/$(1)/$(BUNDLE_PKGS)，
+# 它们在配方级展开成不含 $ 的字面量，多次展开也稳定）；shell 变量 $d/$src 全在
+# 脚本文件内部，make 看不到、不会二次展开。
+# merge-bundle.sh 由 build-packages.sh 在编译前拷到 $(TOPDIR)/merge-bundle.sh。
 #
 # 某个依赖没编出来时只跳过并告警，不整个包失败（保证面板本体能出包）；
 # 缺少了哪些会打进构建日志和 diag，不会静默。
@@ -38,20 +49,8 @@ define Package/$(BUNDLE_NAME)
 endef
 
 define Package/$(BUNDLE_NAME)/install
-	@set -e; \
-	$(INSTALL_DIR) $(1); \
-	echo "合并 $(words $(BUNDLE_PKGS)) 个包到 $(BUNDLE_NAME)"; \
-	miss=""; \
-	for d in $(BUNDLE_PKGS); do \
-	  src=$$(ls -d $(BUILD_DIR)/$$d/ipkg-*/$$d 2>/dev/null | head -1); \
-	  if [ -z "$$src" ]; then echo "  - $$d 没有编译产物，跳过" >&2; miss="$$miss $$d"; continue; fi; \
-	  n=$$(find $$src -type f | wc -l); \
-	  echo "  + $$d ($$n 个文件)"; \
-	  $(CP) $$src/. $(1)/; \
-	  if [ -d $(1)/rootfs-overlay ]; then $(CP) $(1)/rootfs-overlay/. $(1)/; rm -rf $(1)/rootfs-overlay; fi; \
-	done; \
-	rm -rf $(1)/CONTROL $(1)/lib/apk/packages; \
-	if [ -n "$$miss" ]; then echo "bundle: 缺以下包，本 apk 不含它们:$$miss" >&2; fi
+	$(INSTALL_DIR) $(1)
+	sh $(TOPDIR)/merge-bundle.sh "$(1)" "$(BUILD_DIR)" $(BUNDLE_PKGS)
 endef
 
 define Build/Prepare
