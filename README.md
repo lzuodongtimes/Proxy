@@ -29,3 +29,38 @@ Actions → `Build proxy LuCI packages (apk / airoha)` → Run workflow。
 - 源码不进来，构建时现场拉：ponwrt 本体 + kenzok8/small（passwall 系 / openclash / ssr-plus / nikki 与核心）+ QiuSimons/luci-app-daeuniverse（dae、honk）+ lauyv/luci-app-sing-box。
 - 编译是「一个包失败不影响别的」，最后把失败的列在 `failed.txt`，所以一轮就能看出到底哪些不兼容。
 - 这些面板实际只能同时开一个，都会抢 nftables 规则和 53 端口。
+
+## subs-check 精简版（光猫 / aarch64）
+
+[beck-8/subs-check](https://github.com/beck-8/subs-check) 的精简版：去掉内嵌的 Node.js 24 + Sub-Store（二进制从 116MB 降到约 70MB），保留节点检测、测速、Web 控制面板和 mihomo 内核；程序自带把节点转成分享链接并生成 `base64.txt` 的能力（小火箭可用）。日志和检测结果都写 `/tmp` 内存盘，不写 NAND。
+
+- 构建：Actions → `Build lean subs-check for optical modem` → Run workflow（可选 `subs_check_ref`、`arch=arm64/amd64`；每次现场下载最新上游源码并打精简补丁）。
+- 产物：Release `subs-check-lean-<arch>` 下的 `subs-check-lean-<arch>.tar.gz`，内含 `subs-check`、`install.sh`、`config.yaml`、`subs-check.init`（procd 启动脚本）、`README.md`。
+
+### 安装方法
+
+SSH 登录光猫（root）执行这一条：自动下载 → 解压 → 安装到 `/subs-check` 并设为开机自启 → 安装完自动删除压缩包。
+
+```sh
+cd /tmp && wget -q https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz -O subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh
+```
+
+若 wget 不支持 https，可用 curl：
+
+```sh
+cd /tmp && curl -fL -o subs-check-lean-arm64.tar.gz https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh
+```
+
+### 安装后的配置与订阅地址
+
+- 配置文件：`/subs-check/config.yaml`
+  - `sub-urls`：填你的订阅链接（可多条）
+  - `api-key`：Web 面板登录密钥，默认 `change-me-please`，**请改掉**
+  - 改完保存自动生效，或执行 `/etc/init.d/subs-check restart`
+- Web 控制面板：`http://光猫IP:8199/admin`（输入 api-key，可网页改配置、手动触发检测、看日志和结果）
+- 订阅地址：
+  - 小火箭 / v2rayN / NekoBox 等通用：`http://光猫IP:8199/base64.txt`
+  - Clash / mihomo / OpenClash（proxy-provider 节点表）：`http://光猫IP:8199/all.yaml`
+- 日志：`/tmp/subs-check.log`；检测结果：`/tmp/subs-check-output/`
+- 服务控制：`/etc/init.d/subs-check start|stop|restart`
+- 卸载：`/etc/init.d/subs-check stop && /etc/init.d/subs-check disable && rm -rf /subs-check /etc/init.d/subs-check`
