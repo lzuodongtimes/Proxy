@@ -8,7 +8,7 @@ on:
         required: false
         default: master
       target:
-        description: 目标平台（an7581 / an7583）
+        description: 编译用的基础 config（an7581 / an7583；两者架构与内核相同，产物通用）
         required: false
         default: an7581
       skip_kernel:
@@ -26,7 +26,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: proxy-pkgs-${{ inputs.target || 'an7581' }}
+  group: proxy-pkgs-an758x
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +35,11 @@ jobs:
     timeout-minutes: 360
     env:
       PONWRT_REF: ${{ inputs.ponwrt_ref || 'master' }}
-      FW_TARGET: ${{ inputs.target || 'an7581' }}
+      # 编译用具体 config（OpenWrt 必须选一个 subtarget），默认 an7581。
+      # an7581 与 an7583 架构同为 aarch64_cortex-a53、内核同为 6.18，产出完全通用。
+      FW_CONFIG: ${{ inputs.target || 'an7581' }}
+      # 发布名固定为 an758x，表示 7581/7583 通用包（tag / artifact / release 标题都用它）。
+      FW_TARGET: an758x
 
     steps:
       - name: Checkout (诊断要写回仓库)
@@ -123,7 +127,8 @@ jobs:
       - name: Configure target
         run: |
           cd /tmp/pw
-          cp "configs/${{ env.FW_TARGET }}.config" .config
+          cp "configs/${{ env.FW_CONFIG }}.config" .config
+          echo "编译 config: ${FW_CONFIG}，发布名: ${FW_TARGET}（7581/7583 通用）"
 
           enable() {
             key="CONFIG_PACKAGE_$1"
@@ -454,6 +459,7 @@ jobs:
           {
             cat "$ROOT_DIR/build-info.txt"
             echo "整合包：$(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)（本 release 只放整合包，不提供散包）"
+            echo "通用包：架构 aarch64_cortex-a53、内核 6.18，an7581 / an7583 都能装（内核模块由设备固件源提供）。"
             echo
             echo "手动安装（先把 apk 传到设备 /tmp 目录，不装证书公钥）："
             echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
