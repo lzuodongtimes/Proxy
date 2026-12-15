@@ -1,4 +1,4 @@
-name: Build proxy LuCI packages for RTL9617C (apk / aarch64_cortex-a53)
+name: Build proxy LuCI packages for RTL9617C
 
 # 为 RTL9617C 固件编译 6 个代理面板整合包。
 # 源码克隆 lyq1996/rtl9617c-openwrt @ refactor（固件同源），feeds 在线更新，基准 config 内联。
