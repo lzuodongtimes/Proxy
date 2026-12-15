@@ -1,0 +1,48 @@
+# subs-check 精简版默认配置（光猫 / aarch64）
+# 首次使用请重点修改：sub-urls（订阅链接）、api-key（Web 面板登录密钥）
+
+# 并发（光猫内存有限，别调太大）
+print-progress: false
+concurrent: 30
+media-concurrent: 10
+speed-concurrent: 10
+shuffle-test-order: true
+# 检测间隔（分钟）：每 60 分钟一轮
+check-interval: 60
+success-limit: 0
+timeout: 5000
+alive-test-url: http://gstatic.com/generate_204
+speed-test-url: https://github.com/AaronFeng753/Waifu2x-Extension-GUI/releases/download/v2.21.12/Waifu2x-Extension-GUI-v2.21.12-Portable.7z
+min-speed: 512
+download-timeout: 10
+download-mb: 20
+total-speed-limit: 0
+
+# HTTP 服务：面板 /admin、订阅 /all.yaml、/base64.txt
+listen-port: ":8199"
+rename-node: true
+node-prefix: ""
+media-check: false
+keep-days: 0
+
+# 输出目录放内存盘（tmpfs），不写 NAND；重启后下一轮检测自动重建
+output-dir: "/tmp/subs-check-output"
+
+# Web 控制面板（http://光猫IP:8199/admin）
+enable-web-ui: true
+# 面板登录密钥，务必改成自己的强口令
+api-key: "change-me-please"
+
+callback-script: ""
+apprise-api-server: ""
+recipient-url: []
+notify-title: "🔔 节点状态更新"
+
+# 精简版未内嵌 Node.js / Sub-Store，保持为空（写了其他值也会被自动忽略）
+sub-store-port: ""
+
+save-method: local
+
+# 订阅来源：把示例链接替换成你自己的机场订阅（可填多条）
+sub-urls:
+  - "https://example.com/your-subscription"

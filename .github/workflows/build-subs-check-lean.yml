@@ -1,0 +1,74 @@
+name: Build lean subs-check for optical modem
+
+on:
+  workflow_dispatch:
+    inputs:
+      subs_check_ref:
+        description: beck-8/subs-check 的分支 / 标签 / 提交（默认 master，自动下载最新源码后打精简补丁）
+        required: false
+        default: master
+      arch:
+        description: 目标架构（arm64 适合光猫；amd64 适合 x86 软路由 / PC）
+        type: choice
+        required: false
+        default: arm64
+        options:
+          - arm64
+          - amd64
+  push:
+    paths:
+      - '.github/workflows/build-subs-check-lean.yml'
+      - 'scripts/subs-check-lean/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: subs-check-lean-${{ github.event.inputs.arch || 'arm64' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SUBS_CHECK_REF: ${{ inputs.subs_check_ref || 'master' }}
+      ARCH: ${{ inputs.arch || 'arm64' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go 1.25
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+
+      - name: Build lean subs-check (download latest upstream, patch, test, cross compile)
+        run: bash scripts/subs-check-lean/build.sh
+
+      - name: Upload tarball (workflow artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: subs-check-lean-${{ env.ARCH }}
+          path: dist/subs-check-lean-${{ env.ARCH }}.tar.gz*
+          if-no-files-found: error
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="subs-check-lean-${ARCH}"
+          FILES=("dist/subs-check-lean-${ARCH}.tar.gz" "dist/subs-check-lean-${ARCH}.tar.gz.sha256")
+          TITLE="subs-check 精简版（${ARCH}，光猫专用）"
+          # 不加 --latest，避免抢走固件/代理面板 release 的 latest 指针
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file dist/release-notes.md
+          else
+            gh release create "$TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file dist/release-notes.md
+          fi
+          echo "=== Release 资产："
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
