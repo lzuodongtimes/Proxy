@@ -455,8 +455,8 @@ jobs:
             cat "$ROOT_DIR/build-info.txt"
             echo "整合包：$(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)（本 release 只放整合包，不提供散包）"
             echo
-            echo "手动安装（不装证书公钥，用 --allow-untrusted）："
-            echo "  apk add --allow-untrusted ./proxy-bundle-<面板>-*.apk"
+            echo "手动安装（先把 apk 传到设备 /tmp 目录，不装证书公钥）："
+            echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
             echo "同一时间只能开一个面板；内核须与上面 build-info 一致。"
             echo
             echo "没编过的包："
