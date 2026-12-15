@@ -125,8 +125,12 @@ jobs:
           done
           [ -f "$GITHUB_WORKSPACE/keys/private-key.pem" ] && cp "$GITHUB_WORKSPACE/keys/private-key.pem" /tmp/pw/
           [ -f "$GITHUB_WORKSPACE/keys/public-key.pem" ] && cp "$GITHUB_WORKSPACE/keys/public-key.pem" /tmp/pw/
-          echo "=== config 关键项 ==="
-          grep -E 'CONFIG_USE_APK|SIGN_EACH|SIGNED_PACKAGES' .config
+          # 关键：用最小 config 必须跑 defconfig 补全成完整 .config。
+          # 否则 make tools/install 发现 config 未初始化会回退到 menuconfig，
+          # CI 无终端直接 "Error opening terminal: unknown" 失败（实测踩坑）。
+          make defconfig
+          echo "=== config 关键项（defconfig 后）==="
+          grep -E 'CONFIG_(TARGET_ARCH_PACKAGES|TARGET_BOARD|USE_APK|SIGN_EACH_PACKAGE|SIGNED_PACKAGES)' .config
 
       - name: Build host tools and cross toolchain
         run: |
