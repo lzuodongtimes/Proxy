@@ -52,8 +52,9 @@ echo "========================================="
 echo ""
 
 # 安装好后删除压缩包和解压目录
+PKG_PARENT="$(dirname "$DIR")"
 cd /tmp 2>/dev/null || cd /
-for f in "$DIR" "${DIR}.tar.gz" /tmp/subs-check-lean.tar.gz; do
+for f in "$DIR" "$PKG_PARENT/subs-check-lean.tar.gz" "$PKG_PARENT"/subs-check-lean*.tar.gz /tmp/subs-check-lean*.tar.gz; do
   if [ -e "$f" ] && [ "$f" != "/" ]; then
     rm -rf "$f"
     echo ">>> 已删除：$f"

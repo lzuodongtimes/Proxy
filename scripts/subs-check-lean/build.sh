@@ -90,49 +90,22 @@ tar --owner=0 --group=0 -czf "$TARBALL" -C "$DIST" subs-check-lean
 ls -lh "$DIST"
 
 echo "=== 7. 生成 Release 说明（含安装方法与订阅地址）"
-cat > "$DIST/release-notes.md" <<EOF
-# subs-check 精简版（${ARCH}，光猫专用）
-
-官方 [beck-8/subs-check](https://github.com/beck-8/subs-check) 的瘦身版：去掉内嵌 Node.js 24 + Sub-Store（二进制从 116MB 降到约 70MB），保留节点检测、测速、Web 控制面板、mihomo 内核，程序自带把节点转成分享链接并生成 \`base64.txt\` 的能力（小火箭可用）。
-
-- 上游版本：\`${VERSION}\`（提交 \`${COMMIT}\`）
-- 目标架构：\`linux/${ARCH}\`（静态链接，CGO 关闭；光猫 / OpenWrt 直接可跑）
-- 本包文件：\`subs-check\`（程序）、\`install.sh\`（一键安装脚本）、\`config.yaml\`（默认配置）、\`subs-check.init\`（procd 启动脚本）、\`README.md\`
-
-## 安装方法
-
-SSH 登录光猫（root）执行一条命令：自动下载、解压、安装到 \`/subs-check\`、注册开机自启，安装完自动删除压缩包。
-
-\`\`\`sh
-cd /tmp && wget -q ${DOWNLOAD_URL} -O subs-check-lean-${ARCH}.tar.gz && tar -xzf subs-check-lean-${ARCH}.tar.gz && sh subs-check-lean/install.sh
-\`\`\`
-
-若 wget 不支持 https，可用 curl：
-
-\`\`\`sh
-cd /tmp && curl -fL -o subs-check-lean-${ARCH}.tar.gz ${DOWNLOAD_URL} && tar -xzf subs-check-lean-${ARCH}.tar.gz && sh subs-check-lean/install.sh
-\`\`\`
-
-## 安装后的配置与地址
-
-- 配置文件：\`/subs-check/config.yaml\`
-  - \`sub-urls\`：填你的订阅链接（可多条）
-  - \`api-key\`：Web 面板登录密钥，默认 \`change-me-please\`，**请改掉**
-  - 改完保存自动生效，或执行 \`/etc/init.d/subs-check restart\`
-- Web 控制面板：\`http://光猫IP:8199/admin\`（输入 api-key，可网页改配置、手动触发检测、看日志和结果）
-- 订阅地址：
-  - 小火箭 / v2rayN / NekoBox 等通用：**\`http://光猫IP:8199/base64.txt\`**
-  - Clash / mihomo / OpenClash（proxy-provider 节点表）：**\`http://光猫IP:8199/all.yaml\`**
-- 日志在 \`/tmp/subs-check.log\`；检测结果在 \`/tmp/subs-check-output/\`（日志和结果都放内存盘，不写 NAND）
-- 服务控制：\`/etc/init.d/subs-check start|stop|restart\`
-- 卸载：\`/etc/init.d/subs-check stop && /etc/init.d/subs-check disable && rm -rf /subs-check /etc/init.d/subs-check\`
-
-## 精简版说明
-
-- 已移除：内嵌 Node.js、Sub-Store（:8299 页面没了），不再生成依赖 Sub-Store 的 \`mihomo.yaml\`；
-- 已补回：\`base64.txt\`（支持 ss / vmess / vless / trojan / hysteria2 / hysteria / tuic / anytls 等分享链接）；
-- \`sub-store-port\` 无论怎么填都会被自动忽略；
-- 上游若新增了本补丁未覆盖的协议，导出时该协议节点会被跳过并在日志里打一条 WARN（其余协议照常导出）。
-EOF
+{
+  echo "# subs-check 精简版（${ARCH}，光猫专用）"
+  echo
+  echo "- 上游版本：\`${VERSION}\`（提交 \`${COMMIT}\`）"
+  echo "- 目标架构：\`linux/${ARCH}\`（静态链接，CGO 关闭；光猫 / OpenWrt 直接可跑）"
+  echo "- Release 资产：\`subs-check-lean-${ARCH}.tar.gz\` 及 \`.sha256\`；包内文件：\`subs-check\`（程序）、\`install.sh\`（一键安装脚本）、\`config.yaml\`（默认配置）、\`subs-check.init\`（procd 启动脚本）、\`README.md\`"
+  echo
+  tail -n +2 "$SCRIPT_DIR/rootfs/README.md"
+  echo
+  echo "## 精简版说明"
+  echo
+  echo "- 已移除：内嵌 Node.js、Sub-Store（:8299 页面没了），不再生成依赖 Sub-Store 的 \`mihomo.yaml\`；"
+  echo "- 已补回：\`base64.txt\`（支持 ss / vmess / vless / trojan / hysteria2 / hysteria / tuic / anytls 等分享链接）；"
+  echo "- \`sub-store-port\` 无论怎么填都会被自动忽略；"
+  echo "- 日志与检测结果默认都写 \`/tmp\` 内存盘，不写 NAND；"
+  echo "- 上游若新增了本补丁未覆盖的协议，导出时该协议节点会被跳过并在日志里打一条 WARN（其余协议照常导出）。"
+} > "$DIST/release-notes.md"
 echo "release notes: $DIST/release-notes.md"
 cat "$DIST/release-notes.md"

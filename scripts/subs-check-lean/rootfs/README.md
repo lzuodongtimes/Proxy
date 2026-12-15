@@ -20,6 +20,26 @@ cd /tmp && wget -q https://github.com/lzuodongtimes/Proxy/releases/download/subs
 cd /tmp && curl -fL -o subs-check-lean-arm64.tar.gz https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh
 ```
 
+## 手动上传安装（先把压缩包装到光猫再装）
+
+如果光猫不方便直接联网下载 GitHub，可以在电脑上把 `subs-check-lean-<arch>.tar.gz` 先传到光猫的 `/tmp`：
+
+```sh
+# 在电脑上执行（把 光猫IP 换成实际地址）
+scp subs-check-lean-arm64.tar.gz root@光猫IP:/tmp/
+```
+
+（也可以用 WinSCP、FinalShell、光猫网页终端等方式把压缩包传到 `/tmp`。）
+
+然后 SSH 登录光猫（root）执行：
+
+```sh
+cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/install.sh
+```
+
+安装脚本会自动装到 `/subs-check`、设为开机自启，并在装完后删除 `/tmp/subs-check-lean` 解压目录和压缩包。
+如果压缩包传在别的目录（比如 U 盘挂载点），`cd` 到那个目录解压后执行 `sh subs-check-lean/install.sh` 即可，压缩包同样会被删除。
+
 ## 安装后
 
 - 配置文件：`/subs-check/config.yaml`
