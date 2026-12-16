@@ -91,6 +91,13 @@ cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-chec
 
 `save-method: gist` 需要 Personal Access Token（**经典令牌**）。GitHub 令牌**只在生成那一刻完整显示一次**，关掉页面后无法再查看，忘了只能重新生成。
 
+**直达链接**（登录 GitHub 后点开即可，等同于下面手动导航）：
+
+- 生成经典令牌：https://github.com/settings/tokens/new
+- 令牌列表（查看 / 撤销 / 重新生成）：https://github.com/settings/tokens
+
+手动导航路径：
+
 1. 右上角头像 → **Settings** → 左侧最下方 **Developer settings** → **Personal access tokens** → **Tokens (classic)**
 2. **Generate new token (classic)**：Note 随便填，Expiration 建议 90 天，Select scopes **只勾 `gist`**
 3. 点 **Generate token**，立刻复制 `ghp_` 开头的字符串，填到配置 `github-token` 或 Web 面板里
