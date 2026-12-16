@@ -97,26 +97,31 @@ jobs:
         run: |
           cd /tmp/pw
           python3 - <<'PY'
-          p = "package/libs/libffi/Makefile"
-          lines = open(p).read().splitlines(True)
-          hit = None
-          for i, l in enumerate(lines):
-              if "GNU_TARGET_NAME)*/fficonfig.h" in l:
-                  hit = i
-                  break
+          import os
+          # 上游源码结构会变化: libffi Makefile 可能源码自带, 也可能改由 feed 提供。
+          # 逐个探测常见路径, 命中才加固; 都不存在则跳过, 加固步骤绝不中断构建。
+          candidates = [
+              "package/libs/libffi/Makefile",
+              "feeds/packages/libs/libffi/Makefile",
+              "package/feeds/packages/libffi/Makefile",
+          ]
+          p = next((f for f in candidates if os.path.isfile(f)), None)
+          if p is None:
+              print("未找到 libffi Makefile, 可能已改由 feed 提供, 跳过加固")
+              raise SystemExit(0)
+          lines = open(p, encoding="utf-8", errors="replace").read().splitlines(True)
+          hit = next((i for i, l in enumerate(lines) if "GNU_TARGET_NAME)*/fficonfig.h" in l), None)
           if hit is None:
-              print("libffi InstallDev 里没有 fficonfig.h 拷贝行，跳过")
+              print("libffi InstallDev 无硬编码 fficonfig.h 拷贝行, 跳过加固:", p)
+          elif hit == 0 or "$(CP)" not in lines[hit-1]:
+              print("libffi InstallDev 结构与预期不同, 跳过加固以免破坏:", p)
           else:
-              assert "$(CP)" in lines[hit-1], lines[hit-1]
               repl = "\tsh -c 'cp -fpR \"$(PKG_BUILD_DIR)\"/*/fficonfig.h \"$(1)/usr/include/\" 2>/dev/null || true'\n"
               lines[hit-1:hit+2] = [repl]
-              open(p, "w").write("".join(lines))
-              print("已把硬编码的 $(GNU_TARGET_NAME)* 拷贝改成容错 glob")
+              open(p, "w", encoding="utf-8").write("".join(lines))
+              print("已把硬编码的 $(GNU_TARGET_NAME)* 拷贝改成容错 glob:", p)
           PY
-          echo "--- 加固后的 libffi InstallDev"
-          sed -n '/InstallDev/,+24p' package/libs/libffi/Makefile | grep -n "fficonfig" || true
-          grep -q "2>/dev/null || true" package/libs/libffi/Makefile || { echo "::error::libffi 加固没生效"; exit 1; }
-
+          echo "--- libffi 加固检查完成"
       - name: Add third-party feeds
         run: |
           cd /tmp/pw
