@@ -1,0 +1,177 @@
+#!/bin/bash
+# 只编六个面板及其依赖，并在同一步里产出六个整合包。
+#
+# 已踩过的坑（都写在这里，别再踩）：
+#  1) 在整机 206 包的 .config 上跑 make package/compile，3 小时也编不完，面板轮不上——改成逐个面板编。
+#  2) passwall / passwall2 / ssr-plus 默认开 Shadowsocks Rust 客户端+服务端，会拉整条 Rust 主机工具链
+#     （实测报错 package/feeds/packages/rust [host] failed to build）——全部显式关掉。
+#  3) 整合包元包的 Makefile 只写 include 模板时，构建系统的扫描器认不出它（它只 grep Makefile 文本里的
+#     “call BuildPackage”），会报 No rule to make target——所以把模板内容直接内联进生成的 Makefile。
+#  4) 新增 package 目录后必须删掉 tmp/.packageinfo 强制重扫，否则新符号不会进 .config。
+#  5) openclash 不用 luci.mk，它没有独立的 luci-i18n-openclash-zh-cn 包，翻译内置在面板包里。
+#  6) 合并文件必须拷 $(BUILD_DIR)/<包>/ipkg-*/<包>/ 这一层（IDIR 布局），拷 ipkg-*/ 会嵌套包名目录。
+#  7) 第一个面板要现编 Go 主机工具链+全部核心，超时放宽到 5400s；仍可能被切，
+#     所以失败面板重试一次 + 整合包阶段自动补编缺失核心，保证整合包不缺料。
+#  8) #27 实测：不带 V=s 时 include/verbose.mk 的 SILENT 会把子 make 的全部输出丢进 /dev/null，
+#     整合包失败只剩一句 ERROR 看不到原因——整合包改用 V=s -j1 编，失败时再 tail 日志。
+#  9) #27 整合包失败的另一根因：合并进来的二进制需要的共享库（libubox/libuci/libnftnl…）不在
+#     SYS_DEPS 直列里，CheckDependencies 判缺库。现在把被合并包自己的 Depends 并集进 BUNDLE_DEPENDS。
+# 10) kmod 的 apk 落在 bin/targets/<board>/<subtarget>/packages/，不在 bin/packages——检查与收集都要看那里。
+# 11) 二进制包名≠源码目录名：simple-obfs 的包是 simple-obfs-client/server；默认开启的可选后端
+#     （haproxy/smartdns/ipt2socks）也要并进整合包，否则面板对应功能缺二进制。
+set -uo pipefail
+
+cd /tmp/pw || exit 1
+OUT=/tmp/out/proxy-apks
+DIAG=$OUT/diag
+mkdir -p "$OUT/bundle" "$OUT/apk" "$DIAG"
+
+# 12) 整合包合并脚本放到构建树顶层（$(TOPDIR)），供元包 install 配方调用。
+# 合并逻辑必须在独立脚本里：元包 install 配方经 BuildPackage 的 $(eval) 展开两次，
+# 配方内写 $$d 这类 shell 变量会被 make 二次吃掉（$$src -> "rc"），实测六个包全挂。
+# 脚本是独立文件，内部 shell 变量不受 make 展开影响；配方只传单 $ 的 make 变量。
+[ -f "$GITHUB_WORKSPACE/scripts/merge-bundle.sh" ] || { echo "::error::找不到 scripts/merge-bundle.sh"; exit 1; }
+cp "$GITHUB_WORKSPACE/scripts/merge-bundle.sh" /tmp/pw/merge-bundle.sh
+chmod +x /tmp/pw/merge-bundle.sh
+
+PANEL_DIRS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-ssr-plus luci-app-homeproxy"
+I18N="luci-i18n-passwall-zh-cn luci-i18n-passwall2-zh-cn luci-i18n-nikki-zh-cn luci-i18n-ssr-plus-zh-cn luci-i18n-homeproxy-zh-cn"
+CORES="xray-core sing-box mihomo nikki"
+KMODS="kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy"
+BUNDLES="passwall passwall2 openclash nikki ssr-plus homeproxy"
+declare -A BPK
+
+run_make() {
+  local label="$1" tmo="$2" log="$3"; shift 3
+  local start pid rc
+  start=$(date +%s)
+  timeout "$tmo" make -j"$(nproc)" "$@" > "$log" 2>&1 < /dev/null &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 30
+    kill -0 "$pid" 2>/dev/null || break
+    echo "    [$label] $(( $(date +%s) - start ))s｜$(wc -l < "$log" 2>/dev/null || echo 0) 行｜$(tail -1 "$log" 2>/dev/null | cut -c1-100)"
+  done
+  wait "$pid"; rc=$?
+  echo "  => $label rc=$rc，用时 $(( $(date +%s) - start ))s"
+  if [ "$rc" -ne 0 ]; then
+    echo "     失败尾部："
+    grep -nE "ERROR:|Error [0-9]|failed to build|missing dependencies" "$log" | tail -5 | sed 's/^/       /'
+    tail -25 "$log" | sed 's/^/       /'
+  fi
+  return $rc
+}
+
+find_tgt() {
+  local c
+  for c in "package/$1" package/feeds/*/"$1"; do [ -d "$c" ] && { echo "$c"; return 0; }; done
+  return 1
+}
+
+# ---------- 1. 生成六个整合包元包（内联模板，确保扫描器认得） ----------
+echo "=== 生成六个整合包元包"
+TMPL="$GITHUB_WORKSPACE/scripts/bundle.Makefile.template"
+[ -f "$TMPL" ] || { echo "::error::找不到 $TMPL"; exit 1; }
+SYS_DEPS="+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml"
+gen() {
+  local name="$1" title="$2" pkgs="$3" d="package/proxy-bundle-$1" extra m
+  BPK["$name"]="$pkgs"
+  # 被合并包自己的运行时依赖并集（去掉它们自身，避免 apk 再去拉已并进包里的包）
+  extra=$(awk -v pkgs="$pkgs" 'BEGIN{n=split(pkgs,a," ");for(i=1;i<=n;i++)want[a[i]]=1} /^Package: /{p=$2} /^Depends: /{if(want[p]){s=$0;sub(/^Depends: /,"",s);print s}}' tmp/.packageinfo 2>/dev/null | tr ' ' '\n' | grep -E '^\+?[a-zA-Z0-9][a-zA-Z0-9._-]*$' | sort -u)
+  for m in $pkgs; do extra=$(printf '%s\n' "$extra" | grep -vx "+$m" | grep -vx "$m"); done
+  extra=$(printf '%s\n' "$extra" | grep -v '^$' | tr '\n' ' ')
+  mkdir -p "$d"
+  {
+    echo "BUNDLE_NAME:=proxy-bundle-$name"
+    echo "BUNDLE_TITLE:=$title"
+    echo "BUNDLE_DEPENDS:=$SYS_DEPS $extra"
+    echo "BUNDLE_PKGS:=$pkgs"
+    cat "$TMPL"
+  } > "$d/Makefile"
+  echo "  $name：额外并入依赖 $(echo $extra | wc -w) 个"
+}
+gen passwall  "PassWall 整合包（含核心与中文）"   "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy smartdns v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+gen passwall2 "PassWall2 整合包（含核心与中文）"  "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+gen openclash "OpenClash 整合包（含 mihomo 与中文）" "luci-app-openclash mihomo geoview"
+gen nikki     "Nikki 整合包（含 mihomo 与中文）"     "luci-app-nikki luci-i18n-nikki-zh-cn nikki mihomo"
+gen ssr-plus  "SSR Plus+ 整合包（含核心与中文）"     "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks v2ray-geoip geoview dns2tcp tcping lyaml"
+gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box"
+
+# ---------- 2. 裁 .config ----------
+echo "=== 裁剪 .config（只留六个面板的依赖闭包）"
+cp .config .config.full.bak
+BEFORE=$(grep -c '^CONFIG_PACKAGE_.*=y' .config.full.bak)
+grep -v '^CONFIG_PACKAGE_' .config | grep -v '^# CONFIG_PACKAGE_' > .config.pruned
+mv .config.pruned .config
+for p in $PANEL_DIRS $I18N $CORES $KMODS; do echo "CONFIG_PACKAGE_$p=y" >> .config; done
+for n in $BUNDLES; do echo "CONFIG_PACKAGE_proxy-bundle-$n=y" >> .config; done
+for pfx in luci-app-passwall luci-app-passwall2 luci-app-ssr-plus; do
+  for k in INCLUDE_Shadowsocks_Rust_Client INCLUDE_Shadowsocks_Rust_Server; do
+    echo "# CONFIG_PACKAGE_${pfx}_${k} is not set" >> .config
+  done
+done
+
+# 新增了 package/proxy-bundle-* 目录，必须删扫描缓存强制重扫，否则新符号进不了 .config
+rm -f tmp/.packageinfo tmp/.config-package.in
+make defconfig > /tmp/log-defconfig-prune.txt 2>&1
+AFTER=$(grep -c '^CONFIG_PACKAGE_.*=y' .config)
+echo "裁剪前 ${BEFORE} 个包 =y，裁剪+defconfig 后 ${AFTER} 个"
+for p in $PANEL_DIRS $I18N $CORES $KMODS; do
+  grep -q "^CONFIG_PACKAGE_$p=[ym]" .config || echo "  注意：$p 没进 .config"
+done
+for n in $BUNDLES; do
+  grep -q "^CONFIG_PACKAGE_proxy-bundle-$n=[ym]" .config && echo "  ✓ proxy-bundle-$n 已进 .config" || echo "  !!! proxy-bundle-$n 没进 .config"
+done
+grep -q '^CONFIG_PACKAGE_shadowsocks-rust=y' .config && echo "  !!! rust 仍在 .config" || echo "  ✓ shadowsocks-rust 已不在 .config"
+{ df -h / /tmp; echo; du -sh build_dir staging_dir 2>/dev/null; } > "$DIAG/df-cut.txt" 2>&1 || true
+
+# ---------- 3. 逐个面板编译 ----------
+: > /tmp/failed.txt
+for p in $PANEL_DIRS; do
+  tgt=$(find_tgt "$p") || { echo "SKIP $p（树里没有）"; echo "$p (not found)" >> /tmp/failed.txt; continue; }
+  echo "=== 编面板 $p  ($tgt)"
+  run_make "$p" 5400 "/tmp/log-$p.txt" "$tgt/compile" || echo "$p (compile failed)" >> /tmp/failed.txt
+done
+
+# ---------- 3.5 失败面板重试一次（此时依赖大多已被后面的面板编出） ----------
+for p in $PANEL_DIRS; do
+  grep -q "^$p (compile failed)" /tmp/failed.txt || continue
+  tgt=$(find_tgt "$p") || continue
+  echo "=== 重试面板 $p"
+  if run_make "$p-retry" 3600 "/tmp/log-$p-retry.txt" "$tgt/compile"; then
+    sed -i "/^$p (compile failed)$/d" /tmp/failed.txt
+  fi
+done
+
+# ---------- 4. 整合包（先补编缺失的核心；V=s -j1 保证失败原因可见） ----------
+for n in $BUNDLES; do
+  echo "=== 打整合包 proxy-bundle-$n"
+  for d in ${BPK[$n]}; do
+    ls -d build_dir/target-*/"$d"/ipkg-*/"$d" >/dev/null 2>&1 && continue
+    tgt=$(find_tgt "$d") || { echo "  (补编跳过：$d 不在树里)"; continue; }
+    echo "  补编 $d"
+    run_make "dep-$d" 1800 "/tmp/log-dep-$d.txt" "$tgt/compile" || echo "$d (dep compile failed)" >> /tmp/failed.txt
+  done
+  run_make "bundle-$n" 3000 "/tmp/log-bundle-$n.txt" V=s -j1 "package/proxy-bundle-$n/compile" || echo "bundle-$n (failed)" >> /tmp/failed.txt
+  f=$(find bin/packages bin/targets -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
+  if [ -n "$f" ]; then cp "$f" "$OUT/bundle/"; echo "  -> $(basename "$f") ($(du -h "$f" | cut -f1))"; fi
+done
+
+echo "=== 面板/核心 apk 到位情况"
+for p in $PANEL_DIRS $I18N $CORES $KMODS; do
+  if find bin/packages bin/targets -name "$p-*.apk" 2>/dev/null | grep -q .; then echo "  OK $p"; else echo "  缺 $p"; echo "$p (missing)" >> /tmp/failed.txt; fi
+done
+
+# kmod 的 apk 在 bin/targets 下，统一收进散包目录，供设备补装系统依赖
+find bin/targets -name '*.apk' -exec cp -n {} "$OUT/apk/" \; 2>/dev/null || true
+
+echo "=== 整合包清单"
+ls -lh "$OUT/bundle" 2>/dev/null || true
+echo "=== 失败清单"
+cat /tmp/failed.txt 2>/dev/null || true
+
+{ df -h / /tmp; echo; du -sh build_dir staging_dir bin dl 2>/dev/null; echo; echo "apk 总数: $(find bin/packages bin/targets -name '*.apk' | wc -l)"; } > "$DIAG/df-final.txt" 2>&1 || true
+dmesg 2>/dev/null | grep -iE 'no space|ext4|out of memory|killed process' | tail -30 > "$DIAG/dmesg.txt" 2>/dev/null || true
+cp /tmp/failed.txt "$DIAG/" 2>/dev/null || true
+cp /tmp/log-*.txt "$DIAG/" 2>/dev/null || true
+echo "=== 诊断已落 $DIAG"
