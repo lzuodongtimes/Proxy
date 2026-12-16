@@ -47,11 +47,13 @@ cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-chec
 
 - 配置文件：`/subs-check/config.yaml`
   - `sub-urls`：填你的订阅链接（可多条）
-  - `api-key`：Web 面板登录密钥，**默认留空 = 面板免登录**，打开 `http://光猫IP:8199/admin` 无需密码（适合纯内网/本地使用）
-  - 需要密码时在 `api-key` 后填任意字符串即可，改完保存自动生效（或 `/etc/init.d/subs-check restart`）
-  - ⚠️ 若面板暴露到公网，务必设置 api-key，否则任何人都能改配置
+  - `api-key`：Web 面板登录密钥，默认配置为 `admin`，打开 `http://光猫IP:8199/admin` 需输入该密钥
+  - 如需免登录，把 `api-key` 留空即可，改完保存自动生效（或 `/etc/init.d/subs-check restart`）
+  - ⚠️ 若面板暴露到公网，务必保留 api-key，否则任何人都能改配置
   - `sub-store-port`：**务必保持留空 `""`**。精简版已移除 Sub-Store，这里若被填了值（如旧配置残留的 `8299`），程序会去连 `127.0.0.1:8299` 报 connection refused，还会导致 `base64.txt` 无法生成。从旧版升级后请特别检查此项为空。
-- Web 面板：`http://光猫IP:8199/admin`（默认免登录直接打开；若设了 api-key 才需输入。可网页直接改配置、手动触发检测、看日志和结果）
+- Web 面板：`http://光猫IP:8199/admin`（默认密钥 `admin`，可网页直接改配置、手动触发检测、看日志和结果）
+- `github-token`：默认配置为占位提示文本。结果保存方式 `save-method: gist` 需要令牌，安装后在面板填入你自己的 GitHub 令牌即可启用 Gist 保存；不想用 Gist 可把 `save-method` 改为 `local`，结果存本机，无需令牌。
+  - 令牌属于个人敏感凭据，请勿使用他人令牌或把真实令牌提交到公开仓库。
 - 订阅地址：
   - 小火箭 / v2rayN / NekoBox 等：`http://光猫IP:8199/base64.txt`
   - Clash / mihomo / OpenClash（proxy-provider 节点表）：`http://光猫IP:8199/all.yaml`
@@ -64,14 +66,14 @@ cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-chec
 
 ### 1. 内存硬约束：GOMEMLIMIT（防止被 OOM 杀进程）
 
-subs-check 是 Go 程序。Go 1.19+ 支持用 `GOMEMLIMIT` 环境变量给运行时设一个"堆内存软上限"：快到上限时 Go 会主动加速回收，而不是一路涨到被内核 OOM killer 杀掉。默认包里启动脚本已设 `GOMEMLIMIT=150MiB`。
+subs-check 是 Go 程序。Go 1.19+ 支持用 `GOMEMLIMIT` 环境变量给运行时设一个"堆内存软上限"：快到上限时 Go 会主动加速回收，而不是一路涨到被内核 OOM killer 杀掉。默认包里启动脚本已设 `GOMEMLIMIT=200MiB`。
 
-**它是什么**：软目标，不是硬天花板。进程实际 RSS 会比它略高（还含运行时、栈、缓冲区），实测峰值约 175MB，但离 198MB 的 OOM 线有余量，正因如此才能稳定跑。
+**它是什么**：软目标，不是硬天花板。进程实际 RSS 会比它略高，还含运行时、栈和缓冲区。200MiB 为 1.1 光猫实测稳定值，内存更小的设备可按需调低。
 
-**怎么修改**（内存更大的机器可调高，例如 256MiB；更小的调低，如 120MiB）：
+**怎么修改**（内存更大的机器可调高，例如 256MiB；更小的调低，如 150MiB）：
 
 ```sh
-# 编辑启动脚本，把 GOMEMLIMIT=150MiB 改成你要的值
+# 编辑启动脚本，把 GOMEMLIMIT=200MiB 改成你要的值
 sed -i 's/GOMEMLIMIT=[0-9]*MiB/GOMEMLIMIT=256MiB/' /etc/init.d/subs-check
 /etc/init.d/subs-check restart    # 重启后生效
 grep GOMEMLIMIT /etc/init.d/subs-check   # 确认已改
@@ -85,18 +87,26 @@ grep GOMEMLIMIT /etc/init.d/subs-check   # 确认已改
 
 | 参数 | 默认值 | 作用与取舍 |
 | --- | --- | --- |
-| `sub-urls-concurrent` | `2` | 订阅源同时拉取数，**OOM 头号元凶，千万别调大**。源多、每源上万节点时并发一高解析就爆内存；串行慢一点但绝不崩。 |
-| `concurrent` | `12` | 节点检测并发。实测 12 最快且稳；再高不会更快（高并发下大量请求超时，更难凑够可用节点），还可能撞内存线。 |
-| `speed-test-url` | `""`（关闭） | 测速开关。留空=不测速，提速省流量；要按速度排序就填回测速文件 URL，但小内存设备会明显变慢。 |
-| `success-limit` | `20` | 凑够 20 个可用节点就结束本轮（0=全测）。让一轮几十秒跑完，不必等几万个节点。 |
-| `download-mb` | `2` | 测速下载量，配合测速用；关测速时无影响。 |
-| `max-nodes` | `30` | 精简版补丁参数：开启测速后按速度降序保留最快的前 30 个节点写入 all.yaml / base64.txt（0=不限制，保持原序）。需重新安装包才生效。 |
+| `concurrent` | `24` | 节点测活并发数，1.1 光猫实测值。 |
+| `media-concurrent` | `8` | 媒体检测并发数。 |
+| `speed-concurrent` | `12` | 测速并发数。 |
+| `sub-urls-concurrent` | `4` | 订阅源同时拉取数，加快每轮检测。内存紧张的设备可调低到 2 或 1。 |
+| `check-interval` | `60` | 检测间隔，单位分钟。 |
+| `timeout` | `3000` | 节点测活超时，单位毫秒。 |
+| `min-speed` | `1024` | 测速达标下限，配置值按 KB/s 填写，1024 即 1 MB/s。 |
+| `download-timeout` | `10` | 测速下载超时，单位秒。 |
+| `download-mb` | `3` | 单节点测速下载量，单位 MB。 |
+| `speed-test-url` | Apple 官方 CDN | 测速文件地址，留空表示关闭测速。 |
+| `success-limit` | `0` | 可用节点数量上限，0 表示不限制，本轮测完全部节点。 |
+| `rename-node` | `true` | 节点名附加地区与测速标签。 |
+| `github-proxy` | `https://ghproxy.net/` | GitHub 下载代理，用于拉取订阅，仅支持单个地址。 |
+| `max-nodes` | 未设置 | 精简版补丁参数：开启测速后按速度降序保留最快的前 N 个节点写入 all.yaml / base64.txt，0 或不设置表示不限制。需要时自行添加。 |
 
 改完保存自动生效（或 `/etc/init.d/subs-check restart`）。
 
 ### 3. 为什么这样配
 
-小内存设备的瓶颈不在节点数，而在"订阅拉取时的内存峰值"和"测速流量"。所以策略是：订阅串行拉取（压内存峰值）+ GOMEMLIMIT 兜底（Go 主动回收）+ 关测速（提速）+ success-limit 控制每轮时长。这样 53 个订阅源全保留、一轮几十秒、不 OOM。
+默认配置开启测速，对全部节点测活后按速度排序。内存由启动脚本 GOMEMLIMIT=200MiB 兜底，Go 运行时接近上限时主动回收，避免 OOM。订阅源按四通道加速拉取，53 个源全部保留。如设备内存更小，可调低 GOMEMLIMIT 与并发数，或关闭测速。
 
 ## 一键卸载
 

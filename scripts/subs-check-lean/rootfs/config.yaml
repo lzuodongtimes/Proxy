@@ -1,75 +1,95 @@
-# subs-check 精简版默认配置（光猫 / aarch64）
-# 首次使用请重点修改：sub-urls（订阅链接）、api-key（Web 面板登录密钥）
-#
-# ============================================================
-# 小内存光猫（如 432MB RAM）必读 —— 本默认值已按低内存调优：
-#   1) 内存硬约束靠启动脚本里的 GOMEMLIMIT=150MiB，详见 README「小内存光猫优化」章节。
-#   2) concurrent / sub-urls-concurrent 不要调大，订阅并发一高就会 OOM 被内核杀进程。
-#   3) 默认关闭测速（speed-test-url 留空）以提速；需要测速排序再自己填回 URL。
-#   下面每个参数后都标了含义，按需改。
-# ============================================================
+# subs-check 精简版默认配置, 光猫 aarch64
+# 本配置取自 1.1 光猫实测参数, 开箱即用
+# 部署前请按实际环境确认 api-key 面板密钥与 sub-urls 订阅地址
+# 内存上限由启动脚本 subs-check.init 中的 GOMEMLIMIT=200MiB 控制
+# 参数按需修改, 改完在面板保存自动生效, 或执行 /etc/init.d/subs-check restart
 
-print-progress: false
+concurrent: 24   # 节点测活并发数
+media-concurrent: 8   # 媒体检测并发数
+speed-concurrent: 12   # 测速并发数
+check-interval: 60   # 检测间隔, 单位分钟
+timeout: 3000   # 节点测活超时, 单位毫秒
+min-speed: 1024   # 测速达标下限 1 MB/s, 程序配置值按 KB/s 填写
+download-timeout: 10   # 测速下载超时, 单位秒
+download-mb: 3   # 单节点测速下载量, 单位 MB
+speed-test-url: "https://mensura.cdn-apple.com/api/v1/gm/large"   # 测速文件地址 Apple官方CDN 不限速, 留空表示关闭测速
+save-method: gist   # 结果保存方式, 可选 gist 或 local
+github-gist-id: 677dffa9463f095546fd6a5712725372   # Gist 标识, 保存方式为 gist 时必填
+github-token: "在此填入你的GitHub令牌"   # GitHub 令牌, 保存方式为 gist 时必填, 请填自己的令牌
+github-api-mirror: https://api.github.fxxk.dedyn.io   # GitHub API 镜像地址
+enable-web-ui: true   # Web 管理面板开关, true 开启, false 关闭
+listen-port: :8199   # 面板与订阅服务监听端口
+api-key: admin   # 面板访问密钥, 留空表示免登录
+sub-store-port: ""   # Sub-Store 端口, 精简版须留空
+sub-urls-concurrent: 4   # 订阅拉取并发数, 加快每轮检测
+github-proxy: "https://ghproxy.net/"   # GitHub 下载代理 用于拉取订阅, 仅支持单个地址
+rename-node: true   # 节点重命名开关, 开启后节点名附加地区与测速标签
+success-limit: 0   # 可用节点数量上限, 0 表示不限制
+sub-urls:   # 订阅地址列表
+  - http://127.0.0.1:8199/all.yaml
+# - http://127.0.0.1:8199/base64.txt   # 与 all.yaml 同源同节点, 仅格式不同
 
-# 节点检测并发（不是订阅拉取并发！）。实测 12 在这类光猫上最快且稳定；
-# 再高不会更快（success-limit 下高并发反而更难凑够可用节点），也别超过内存承受力。
-concurrent: 12
-media-concurrent: 4
-speed-concurrent: 6
+  - https://raw.githubusercontent.com/snakem982/proxypool/main/source/clash-meta-2.yaml
+  - https://gh-proxy.org/https://raw.githubusercontent.com/snakem982/proxypool/main/source/clash-meta-2.yaml
+  - https://gh-proxy.com/https://raw.githubusercontent.com/snakem982/proxypool/main/source/clash-meta-2.yaml
+  - https://ghproxy.net/https://raw.githubusercontent.com/snakem982/proxypool/main/source/clash-meta-2.yaml
 
-# 订阅源"同时拉取"的个数 —— 这是小内存设备 OOM 的头号元凶，务必保持小（2）。
-# 53 个源一次拉回几万个节点，并发一高解析时就爆内存；串行拉取慢一点但绝不崩。
-sub-urls-concurrent: 2
+  - https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/all_configs.txt
+  - https://gh-proxy.org/https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/all_configs.txt
+  - https://gh-proxy.com/https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/all_configs.txt
+  - https://ghproxy.net/https://raw.githubusercontent.com/SoliSpirit/v2ray-configs/main/all_configs.txt
 
-shuffle-test-order: true
-# 检测间隔（分钟）：每 60 分钟一轮
-check-interval: 60
-# 凑够多少个可用节点就提前结束本轮（0=测完全部）。小内存下设 20 能让一轮几十秒跑完。
-success-limit: 20
+  - https://raw.githubusercontent.com/cysk003/freeSub/main/clash.yaml
+  - https://gh-proxy.org/https://raw.githubusercontent.com/cysk003/freeSub/main/clash.yaml
+  - https://gh-proxy.com/https://raw.githubusercontent.com/cysk003/freeSub/main/clash.yaml
+  - https://ghproxy.net/https://raw.githubusercontent.com/cysk003/freeSub/main/clash.yaml
 
-# 测速后按速度降序保留的节点数量上限（精简版补丁参数，0=不限制，保持订阅原序）。
-# 开启测速后建议设为 30：从所有通过测速的节点里取速度最快的前 30 个写入 all.yaml / base64.txt。
-# 仅在配置了 speed-test-url 时生效；未测速时节点无速度值，此参数不改变顺序与数量。
-max-nodes: 30
-timeout: 5000
-alive-test-url: http://gstatic.com/generate_204
+  - https://raw.githubusercontent.com/awesome-vpn/awesome-vpn/master/all
+  - https://gh-proxy.org/https://raw.githubusercontent.com/awesome-vpn/awesome-vpn/master/all
+  - https://gh-proxy.com/https://raw.githubusercontent.com/awesome-vpn/awesome-vpn/master/all
+  - https://ghproxy.net/https://raw.githubusercontent.com/awesome-vpn/awesome-vpn/master/all
 
-# 测速开关：留空 = 关闭测速（提速关键，省流量省内存）。
-# 需要按速度排序时，填回一个测速文件 URL，如官方的 github 大文件地址。
-speed-test-url: ""
-min-speed: 512
-download-timeout: 5
-download-mb: 2
-total-speed-limit: 0
+  - https://raw.githubusercontent.com/roosterkid/openproxylist/refs/heads/main/V2RAY_RAW.txt
+  - https://gh-proxy.org/https://raw.githubusercontent.com/roosterkid/openproxylist/refs/heads/main/V2RAY_RAW.txt
+  - https://gh-proxy.com/https://raw.githubusercontent.com/roosterkid/openproxylist/refs/heads/main/V2RAY_RAW.txt
+  - https://ghproxy.net/https://raw.githubusercontent.com/roosterkid/openproxylist/refs/heads/main/V2RAY_RAW.txt
 
-# HTTP 服务：面板 /admin、订阅 /all.yaml、/base64.txt
-listen-port: ":8199"
-rename-node: true
-node-prefix: ""
-media-check: false
-keep-days: 0
+  - https://raw.githubusercontent.com/pawdroid/Free-servers/main/sub
+  - https://gh-proxy.org/https://raw.githubusercontent.com/pawdroid/Free-servers/main/sub
+  - https://gh-proxy.com/https://raw.githubusercontent.com/pawdroid/Free-servers/main/sub
+  - https://ghproxy.net/https://raw.githubusercontent.com/pawdroid/Free-servers/main/sub
 
-# 输出目录放内存盘（tmpfs），不写 NAND；重启后下一轮检测自动重建
-output-dir: "/tmp/subs-check-output"
+  - https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/Eternity
+  - https://gh-proxy.org/https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/Eternity
+  - https://gh-proxy.com/https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/Eternity
+  - https://ghproxy.net/https://raw.githubusercontent.com/mahdibland/V2RayAggregator/master/Eternity
 
-# Web 控制面板（http://光猫IP:8199/admin）
-enable-web-ui: true
-# 面板登录密钥：留空 = 免登录，打开面板无需密码（本地/内网用）。
-# 若要加密码，在下方填入任意字符串即可（改完保存自动生效，无需重启）。
-api-key: ""
+  - https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/list.txt
+  - https://gh-proxy.org/https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/list.txt
+  - https://gh-proxy.com/https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/list.txt
+  - https://ghproxy.net/https://raw.githubusercontent.com/peasoft/NoMoreWalls/master/list.txt
 
-callback-script: ""
-apprise-api-server: ""
-recipient-url: []
-notify-title: "🔔 节点状态更新"
+  - https://raw.githubusercontent.com/dongchengjie/airport/main/subs/merged/tested_within.yaml
+  - https://gh-proxy.org/https://raw.githubusercontent.com/dongchengjie/airport/main/subs/merged/tested_within.yaml
+  - https://gh-proxy.com/https://raw.githubusercontent.com/dongchengjie/airport/main/subs/merged/tested_within.yaml
+  - https://ghproxy.net/https://raw.githubusercontent.com/dongchengjie/airport/main/subs/merged/tested_within.yaml
 
-# 精简版未内嵌 Node.js / Sub-Store，务必保持留空 ""。
-# 从旧版升级请检查此项：若填了值（如 8299），程序会去连 127.0.0.1:8299 报 connection refused，
-# 并导致 base64.txt 无法生成。留空时程序自己生成 base64.txt，不依赖 Sub-Store。
-sub-store-port: ""
+  - https://raw.githubusercontent.com/free-nodes/v2rayfree/main/sub
+  - https://gh-proxy.org/https://raw.githubusercontent.com/free-nodes/v2rayfree/main/sub
+  - https://gh-proxy.com/https://raw.githubusercontent.com/free-nodes/v2rayfree/main/sub
+  - https://ghproxy.net/https://raw.githubusercontent.com/free-nodes/v2rayfree/main/sub
 
-save-method: local
+  - https://raw.githubusercontent.com/kooker/FreeSubsCheck/main/all.yaml
+  - https://gh-proxy.org/https://raw.githubusercontent.com/kooker/FreeSubsCheck/main/all.yaml
+  - https://gh-proxy.com/https://raw.githubusercontent.com/kooker/FreeSubsCheck/main/all.yaml
+  - https://ghproxy.net/https://raw.githubusercontent.com/kooker/FreeSubsCheck/main/all.yaml
 
-# 订阅来源：把示例链接替换成你自己的机场订阅（可填多条）
-sub-urls:
-  - "https://example.com/your-subscription"
+  - https://raw.githubusercontent.com/zhuhaiuk/free-nodes/main/nodes.txt
+  - https://gh-proxy.org/https://raw.githubusercontent.com/zhuhaiuk/free-nodes/main/nodes.txt
+  - https://gh-proxy.com/https://raw.githubusercontent.com/zhuhaiuk/free-nodes/main/nodes.txt
+  - https://ghproxy.net/https://raw.githubusercontent.com/zhuhaiuk/free-nodes/main/nodes.txt
+
+  - https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt
+  - https://gh-proxy.org/https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt
+  - https://gh-proxy.com/https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt
+  - https://ghproxy.net/https://raw.githubusercontent.com/Au1rxx/free-vpn-subscriptions/main/output/v2ray-base64.txt
