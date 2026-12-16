@@ -1,21 +1,40 @@
 # subs-check 精简版默认配置（光猫 / aarch64）
 # 首次使用请重点修改：sub-urls（订阅链接）、api-key（Web 面板登录密钥）
+#
+# ============================================================
+# 小内存光猫（如 432MB RAM）必读 —— 本默认值已按低内存调优：
+#   1) 内存硬约束靠启动脚本里的 GOMEMLIMIT=150MiB，详见 README「小内存光猫优化」章节。
+#   2) concurrent / sub-urls-concurrent 不要调大，订阅并发一高就会 OOM 被内核杀进程。
+#   3) 默认关闭测速（speed-test-url 留空）以提速；需要测速排序再自己填回 URL。
+#   下面每个参数后都标了含义，按需改。
+# ============================================================
 
-# 并发（光猫内存有限，别调太大）
 print-progress: false
-concurrent: 30
-media-concurrent: 10
-speed-concurrent: 10
+
+# 节点检测并发（不是订阅拉取并发！）。实测 12 在这类光猫上最快且稳定；
+# 再高不会更快（success-limit 下高并发反而更难凑够可用节点），也别超过内存承受力。
+concurrent: 12
+media-concurrent: 4
+speed-concurrent: 6
+
+# 订阅源"同时拉取"的个数 —— 这是小内存设备 OOM 的头号元凶，务必保持小（2）。
+# 53 个源一次拉回几万个节点，并发一高解析时就爆内存；串行拉取慢一点但绝不崩。
+sub-urls-concurrent: 2
+
 shuffle-test-order: true
 # 检测间隔（分钟）：每 60 分钟一轮
 check-interval: 60
-success-limit: 0
+# 凑够多少个可用节点就提前结束本轮（0=测完全部）。小内存下设 20 能让一轮几十秒跑完。
+success-limit: 20
 timeout: 5000
 alive-test-url: http://gstatic.com/generate_204
-speed-test-url: https://github.com/AaronFeng753/Waifu2x-Extension-GUI/releases/download/v2.21.12/Waifu2x-Extension-GUI-v2.21.12-Portable.7z
+
+# 测速开关：留空 = 关闭测速（提速关键，省流量省内存）。
+# 需要按速度排序时，填回一个测速文件 URL，如官方的 github 大文件地址。
+speed-test-url: ""
 min-speed: 512
-download-timeout: 10
-download-mb: 20
+download-timeout: 5
+download-mb: 2
 total-speed-limit: 0
 
 # HTTP 服务：面板 /admin、订阅 /all.yaml、/base64.txt
