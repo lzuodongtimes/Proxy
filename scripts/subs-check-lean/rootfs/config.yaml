@@ -39,7 +39,9 @@ apprise-api-server: ""
 recipient-url: []
 notify-title: "🔔 节点状态更新"
 
-# 精简版未内嵌 Node.js / Sub-Store，保持为空（写了其他值也会被自动忽略）
+# 精简版未内嵌 Node.js / Sub-Store，务必保持留空 ""。
+# 从旧版升级请检查此项：若填了值（如 8299），程序会去连 127.0.0.1:8299 报 connection refused，
+# 并导致 base64.txt 无法生成。留空时程序自己生成 base64.txt，不依赖 Sub-Store。
 sub-store-port: ""
 
 save-method: local
