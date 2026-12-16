@@ -1,9 +1,3 @@
-# subs-check 精简版默认配置, 光猫 aarch64
-# 本配置取自 1.1 光猫实测参数, 开箱即用
-# 部署前请按实际环境确认 api-key 面板密钥与 sub-urls 订阅地址
-# 内存上限由启动脚本 subs-check.init 中的 GOMEMLIMIT=200MiB 控制
-# 参数按需修改, 改完在面板保存自动生效, 或执行 /etc/init.d/subs-check restart
-
 concurrent: 24   # 节点测活并发数
 media-concurrent: 8   # 媒体检测并发数
 speed-concurrent: 8   # 测速并发数, 降低以减少带宽争抢提升通过率
