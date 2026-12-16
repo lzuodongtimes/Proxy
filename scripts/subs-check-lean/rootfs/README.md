@@ -93,7 +93,7 @@ grep GOMEMLIMIT /etc/init.d/subs-check   # 确认已改
 | `sub-urls-concurrent` | `4` | 订阅源同时拉取数，加快每轮检测。内存紧张的设备可调低到 2 或 1。 |
 | `check-interval` | `60` | 检测间隔，单位分钟。 |
 | `timeout` | `3000` | 节点测活超时，单位毫秒。 |
-| `min-speed` | `512` | 测速达标下限，配置值按 KB/s 填写，512 即 500 KB/s。 |
+| `min-speed` | `256` | 测速达标下限，配置值按 KB/s 填写，256 即 250 KB/s。 |
 | `download-timeout` | `10` | 测速下载超时，单位秒。 |
 | `download-mb` | `2` | 单节点测速下载量，单位 MB。 |
 | `speed-test-url` | Apple 官方 CDN | 测速文件地址，留空表示关闭测速。 |
