@@ -30,8 +30,9 @@ output-dir: "/tmp/subs-check-output"
 
 # Web 控制面板（http://光猫IP:8199/admin）
 enable-web-ui: true
-# 面板登录密钥，务必改成自己的强口令
-api-key: "admin"
+# 面板登录密钥：留空 = 免登录，打开面板无需密码（本地/内网用）。
+# 若要加密码，在下方填入任意字符串即可（改完保存自动生效，无需重启）。
+api-key: ""
 
 callback-script: ""
 apprise-api-server: ""
