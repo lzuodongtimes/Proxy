@@ -19,9 +19,27 @@ BDIR="$1"; shift
 mkdir -p "$DEST"
 echo "合并 $# 个包到整合包根目录"
 
+# 找包的编译产物目录（IDIR 布局）。
+# 已踩坑：只按 $(BUILD_DIR)/<包>/ipkg-*/<包> 找会大面积扑空——
+# 普通包的构建目录带版本号（如 xray-core-25.9.11/），而新版打包系统的
+# IDIR 又在 .pkgdir/<包名> 下，实测 xray-core/sing-box/mihomo 和一票小工具
+# 全是"没有编译产物，跳过"，整合包只剩面板本体、缺全部核心。
+# 所以这里逐级兜底查找（老布局 -> 版本化目录/新布局），并在日志里打印
+# 实际来源，方便下次排查。
+find_idir() {
+  _d="$1"
+  _src=$(ls -d "$BDIR"/"$_d"/ipkg-*/"$_d" 2>/dev/null | head -1)
+  if [ -n "$_src" ] && [ -d "$_src" ]; then
+    echo "$_src"
+    return 0
+  fi
+  find "$BDIR" -maxdepth 4 -type d \( -path "*/ipkg-*/$_d" -o -path "*/.pkgdir/$_d" \) 2>/dev/null | head -1
+  return 0
+}
+
 miss=""
 for d in "$@"; do
-  src=$(ls -d "$BDIR"/"$d"/ipkg-*/"$d" 2>/dev/null | head -1)
+  src=$(find_idir "$d")
   if [ -z "$src" ] || [ ! -d "$src" ]; then
     # LuCI 的 i18n 子包有时由 luci.mk 在线生成，build_dir 里的目录名不稳定；
     # 直接从编译树里按 passwall2.zh-cn.lmo 这种文件名兜底捞回来。
@@ -43,7 +61,7 @@ for d in "$@"; do
     continue
   fi
   n=$(find "$src" -type f | wc -l)
-  echo "  + $d ($n 个文件)"
+  echo "  + $d ($n 个文件 ← ${src#"$BDIR"/})"
   cp -fpR "$src"/. "$DEST"/
   # 即使包目录匹配，也兜底确认 .lmo 真的并进来了
   case "$d" in
@@ -70,5 +88,9 @@ done
 rm -rf "$DEST/CONTROL" "$DEST/lib/apk/packages"
 if [ -n "$miss" ]; then
   echo "bundle: 缺以下包，本 apk 不含它们:$miss" >&2
+  # 同步写进构建脚本的失败清单（/tmp/failed.txt），release 说明的"没编过的包"能看到缺料
+  if [ -f /tmp/failed.txt ]; then
+    echo "proxy-bundle-$(basename "$DEST") 缺料:$miss" >> /tmp/failed.txt
+  fi
 fi
 echo "合并完成，包根文件数：$(find "$DEST" -type f | wc -l)"
