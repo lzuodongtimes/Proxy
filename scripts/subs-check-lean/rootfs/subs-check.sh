@@ -98,6 +98,7 @@ do_install() {
   echo "小火箭/通用 base64 订阅：http://$LAN_IP:8199/base64.txt"
   echo "Clash/mihomo 节点表（proxy-provider）：http://$LAN_IP:8199/all.yaml"
   echo "日志：/tmp/subs-check.log   输出：/tmp/subs-check-output"
+  echo "小内存优化：启动脚本已设 GOMEMLIMIT=150MiB，config 已按低内存调优（详见 README）"
   echo "以后卸载：sh $MANAGE_SCRIPT 选 2"
   echo "========================================="
   echo ""
