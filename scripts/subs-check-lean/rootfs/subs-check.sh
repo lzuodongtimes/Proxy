@@ -87,7 +87,7 @@ do_install() {
   echo "================ 安装完成 ================"
   echo "程序：$INSTALL_DIR/subs-check"
   echo "配置：$INSTALL_DIR/config.yaml（改完自动生效，也可 /etc/init.d/subs-check restart）"
-  echo "面板：http://$LAN_IP:8199/admin  （API 密钥 = 配置里的 api-key，默认 admin，建议改成自己的密码）"
+  echo "面板：http://$LAN_IP:8199/admin  （默认留空免登录，打开即可用；要加密码在 config.yaml 填 api-key）"
   echo "小火箭/通用 base64 订阅：http://$LAN_IP:8199/base64.txt"
   echo "Clash/mihomo 节点表（proxy-provider）：http://$LAN_IP:8199/all.yaml"
   echo "日志：/tmp/subs-check.log   输出：/tmp/subs-check-output"
