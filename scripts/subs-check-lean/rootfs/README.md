@@ -90,6 +90,7 @@ grep GOMEMLIMIT /etc/init.d/subs-check   # 确认已改
 | `speed-test-url` | `""`（关闭） | 测速开关。留空=不测速，提速省流量；要按速度排序就填回测速文件 URL，但小内存设备会明显变慢。 |
 | `success-limit` | `20` | 凑够 20 个可用节点就结束本轮（0=全测）。让一轮几十秒跑完，不必等几万个节点。 |
 | `download-mb` | `2` | 测速下载量，配合测速用；关测速时无影响。 |
+| `max-nodes` | `30` | 精简版补丁参数：开启测速后按速度降序保留最快的前 30 个节点写入 all.yaml / base64.txt（0=不限制，保持原序）。需重新安装包才生效。 |
 
 改完保存自动生效（或 `/etc/init.d/subs-check restart`）。
 
