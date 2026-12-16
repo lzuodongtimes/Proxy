@@ -26,6 +26,11 @@ shuffle-test-order: true
 check-interval: 60
 # 凑够多少个可用节点就提前结束本轮（0=测完全部）。小内存下设 20 能让一轮几十秒跑完。
 success-limit: 20
+
+# 测速后按速度降序保留的节点数量上限（精简版补丁参数，0=不限制，保持订阅原序）。
+# 开启测速后建议设为 30：从所有通过测速的节点里取速度最快的前 30 个写入 all.yaml / base64.txt。
+# 仅在配置了 speed-test-url 时生效；未测速时节点无速度值，此参数不改变顺序与数量。
+max-nodes: 30
 timeout: 5000
 alive-test-url: http://gstatic.com/generate_204
 
