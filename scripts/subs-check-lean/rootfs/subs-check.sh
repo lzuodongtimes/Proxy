@@ -29,6 +29,11 @@ cleanup_pkg() {
   done
 }
 
+# 无论选 1 安装 / 2 卸载 / 0 退出，还是中途报错退出，只要是从解压目录运行，
+# 都在脚本退出前清理 /tmp 里的安装包与解压目录，避免 tmpfs 占用让内存显示偏高。
+# 从 /subs-check 目录运行时 cleanup_pkg 会直接返回，不会删掉安装好的自己。
+trap 'cleanup_pkg 2>/dev/null || true' EXIT
+
 do_install() {
   need_root
   if [ "$DIR" = "$INSTALL_DIR" ]; then
@@ -102,8 +107,7 @@ do_install() {
   echo "以后卸载：sh $MANAGE_SCRIPT 选 2"
   echo "========================================="
   echo ""
-
-  cleanup_pkg
+  # 临时包清理统一交给 EXIT trap，覆盖安装/卸载/退出全部路径
 }
 
 do_uninstall() {
