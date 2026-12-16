@@ -67,7 +67,8 @@ rm -rf "$DIST"
 mkdir -p "$PKG_DIR"
 (
   cd "$SRC"
-  CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath \
+  # -tags timetzdata 内嵌 IANA 时区库: 光猫无 /usr/share/zoneinfo 时, TZ=Asia/Shanghai 仍能生效, 日志显示北京时间
+  CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -tags timetzdata \
     -ldflags "-s -w -X main.Version=${VERSION}-lean -X main.CurrentCommit=${COMMIT}" \
     -o "$PKG_DIR/subs-check" .
 )

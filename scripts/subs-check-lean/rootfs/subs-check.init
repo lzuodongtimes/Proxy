@@ -10,7 +10,8 @@ start_service() {
 	procd_set_param respawn 3600 5 5
 	procd_set_param stdout 1
 	procd_set_param stderr 1
-	procd_set_param env TZ=CST-8
+	# Go 按 IANA 时区名读取 TZ, 不识别 CST-8 等 POSIX 写法, 用 Asia/Shanghai 才生效。
+	procd_set_param env TZ=Asia/Shanghai
 	# 限制 Go 运行时堆内存目标，防止小内存光猫 OOM（详见 README「小内存光猫优化」）。
 	# 200MiB 为 1.1 光猫实测值；内存不同可调，修改后需执行 /etc/init.d/subs-check restart。
 	procd_set_param env GOMEMLIMIT=200MiB
