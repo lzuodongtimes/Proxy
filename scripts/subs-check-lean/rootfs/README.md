@@ -60,6 +60,56 @@ cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-chec
 - 日志：`/tmp/subs-check.log`；检测结果：`/tmp/subs-check-output/`
 - 服务控制：`/etc/init.d/subs-check start|stop|restart`
 
+### 获取 GitHub 令牌（Gist 保存用）
+
+`save-method: gist` 需要一个 Personal Access Token（**经典令牌**）。注意 GitHub 的令牌**只在生成那一刻完整显示一次**，关掉页面后就再也看不到完整值了，忘了只能重新生成。
+
+1. 登录 github.com，右上角头像 → **Settings**
+2. 左侧最下方 **Developer settings** → **Personal access tokens** → **Tokens (classic)**
+3. 点 **Generate new token (classic)**：
+   - Note：随便填，如 `subs-check`
+   - Expiration：建议 90 天
+   - Select scopes：**只勾选 `gist`** 一项，其它 scope 不用勾
+4. 点底部 **Generate token**，立刻复制 `ghp_` 开头的字符串
+5. 填进 `/subs-check/config.yaml` 的 `github-token`，或在 Web 面板里改，保存后自动生效
+
+- ⚠️ 必须选 **Classic（经典令牌）**：Fine-grained（细粒度）令牌不支持 Gist API，用它上传会失败。
+- ⚠️ 令牌等于密码：不要发给别人、不要提交到公开仓库；泄露了就去令牌列表 Revoke 掉重新生成一个。
+- 不想用 Gist：把 `save-method` 改成 `local`，结果存本机，完全不需要令牌。
+
+### 彻底停止服务（不删除）
+
+先分清三种"停"，别搞混：
+
+| 目的 | 操作 | 效果 |
+| --- | --- | --- |
+| 只停当前这一轮检测 | Web 面板点"强制停止" | 当前轮中止，但定时器还在，下一轮会继续 |
+| 彻底停服务、**保留程序和配置** | `stop` + `disable`（下方命令） | 进程不再运行，重启也不会自启，文件全保留 |
+| 卸载并删除 | 见文末"一键卸载" | 删除程序和文件 |
+
+彻底停止（保留一切文件，只是不再运行）：
+
+```sh
+/etc/init.d/subs-check stop        # 停掉当前进程
+/etc/init.d/subs-check disable     # 取消开机自启，防止重启后又跑起来
+```
+
+确认已停干净：
+
+```sh
+ps | grep '[s]ubs-check' || echo "已无 subs-check 进程"
+ls /etc/rc.d/ | grep subs-check || echo "已无开机自启链接"
+```
+
+以后想恢复：
+
+```sh
+/etc/init.d/subs-check enable
+/etc/init.d/subs-check start
+```
+
+说明：启动脚本配了 `respawn`（进程意外退出会被自动拉起），但执行 `stop` 属于正常停止、不会触发 respawn；再 `disable` 删掉 `/etc/rc.d/` 里的自启软链，设备重启后也不会再启动。程序文件、配置、Gist 订阅原样保留。
+
 ## 小内存光猫优化（重要，默认已调好）
 
 本精简包默认配置已针对约 432MB RAM 的光猫调优，**全新安装开箱即用**，一般不用再改。原理和手动调整方法如下。
