@@ -75,9 +75,11 @@ cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-chec
 
 - 配置文件：`/subs-check/config.yaml`
   - `sub-urls`：填你的订阅链接（可多条）
-  - `api-key`：Web 面板登录密钥，默认 `admin`，**建议改成自己的密码**
+  - `api-key`：Web 面板登录密钥，**默认留空 = 面板免登录**，打开面板无需密码（适合纯内网/本地使用）；需要密码时填任意字符串即可，改完保存自动生效
+  - `sub-store-port`：**务必保持留空 `""`**。精简版已移除 Sub-Store，这里若被填了值（如旧配置残留的 `8299`），程序会去连 `127.0.0.1:8299` 报 connection refused，还会导致 `base64.txt` 无法生成。从旧版升级后请特别检查此项为空。
+  - ⚠️ 若面板暴露到公网，务必设置 api-key，否则任何人都能改配置
   - 改完保存自动生效，或执行 `/etc/init.d/subs-check restart`
-- Web 控制面板：`http://光猫IP:8199/admin`（输入 api-key，可网页改配置、手动触发检测、看日志和结果）
+- Web 控制面板：`http://光猫IP:8199/admin`（默认免登录直接打开；若设了 api-key 才需输入。可网页改配置、手动触发检测、看日志和结果）
 - 订阅地址：
   - 小火箭 / v2rayN / NekoBox 等通用：`http://光猫IP:8199/base64.txt`
   - Clash / mihomo / OpenClash（proxy-provider 节点表）：`http://光猫IP:8199/all.yaml`
