@@ -109,6 +109,7 @@ grep GOMEMLIMIT /etc/init.d/subs-check
 | `speed-test-url` | `""` | 留空=关测速提速；要测速排序再填 URL |
 | `success-limit` | `20` | 凑够 20 个可用节点即停，控制每轮时长 |
 | `download-mb` | `2` | 测速下载量，关测速时无影响 |
+| `max-nodes` | `30` | 精简版补丁参数：开启测速后按速度取最快前 30 个写入订阅（0=不限制）。需重新安装包才生效 |
 
 策略：订阅串行拉取压内存峰值 + GOMEMLIMIT 兜底 + 关测速提速 + success-limit 控时长。这样能全保留订阅源、一轮几十秒、不 OOM。改完保存自动生效或 `/etc/init.d/subs-check restart`。
 
