@@ -75,7 +75,7 @@ cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-chec
 
 - 配置文件：`/subs-check/config.yaml`
   - `sub-urls`：填你的订阅链接（可多条）
-  - `api-key`：Web 面板登录密钥，默认 `change-me-please`，**请改掉**
+  - `api-key`：Web 面板登录密钥，默认 `admin`，**建议改成自己的密码**
   - 改完保存自动生效，或执行 `/etc/init.d/subs-check restart`
 - Web 控制面板：`http://光猫IP:8199/admin`（输入 api-key，可网页改配置、手动触发检测、看日志和结果）
 - 订阅地址：
