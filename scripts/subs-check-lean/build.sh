@@ -79,6 +79,8 @@ cp -f "$SCRIPT_DIR/rootfs/subs-check.sh" "$PKG_DIR/subs-check.sh"
 cp -f "$SCRIPT_DIR/rootfs/subs-check.init" "$PKG_DIR/subs-check.init"
 cp -f "$SCRIPT_DIR/rootfs/config.yaml" "$PKG_DIR/config.yaml"
 cp -f "$SCRIPT_DIR/rootfs/README.md" "$PKG_DIR/README.md"
+# 统一转 LF：Windows 提交若带 CRLF，BusyBox ash 会把 set -e 读成 set -e\r 并报 illegal option
+find "$PKG_DIR" -maxdepth 1 -type f \( -name '*.sh' -o -name '*.init' -o -name '*.yaml' -o -name '*.md' \) -exec sed -i 's/\r$//' {} +
 chmod 755 "$PKG_DIR/subs-check.sh"
 
 TARBALL="$DIST/subs-check-lean-${ARCH}.tar.gz"
