@@ -11,5 +11,8 @@ start_service() {
 	procd_set_param stdout 1
 	procd_set_param stderr 1
 	procd_set_param env TZ=CST-8
+	# 限制 Go 运行时堆内存目标，防止小内存光猫 OOM（详见 README「小内存光猫优化」）。
+	# 150MiB 适合约 432MB 的机器；内存更大可调高，进行中修改需 /etc/init.d/subs-check restart。
+	procd_set_param env GOMEMLIMIT=150MiB
 	procd_close_instance
 }
