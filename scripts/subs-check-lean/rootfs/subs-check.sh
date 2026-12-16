@@ -59,11 +59,18 @@ do_install() {
       echo ">>> 新版默认配置另存为：$INSTALL_DIR/config.yaml.new"
       cp -f "$DIR/config.yaml" "$INSTALL_DIR/config.yaml.new"
     fi
+    # 精简版无 Sub-Store：旧配置若带 sub-store-port（如 8299），会去连 127.0.0.1:8299 报错且 base64.txt 不生成。
+    # 自动把它清空，避免老用户升级后踩坑；用 grep 判断是否非空再 sed，避免误动注释行。
+    if grep -Eq '^[[:space:]]*sub-store-port:[[:space:]]*[^"[:space:]].*' "$INSTALL_DIR/config.yaml" \
+       || grep -Eq '^[[:space:]]*sub-store-port:[[:space:]]*"[^"]' "$INSTALL_DIR/config.yaml"; then
+      sed -i 's/^[[:space:]]*sub-store-port:.*/sub-store-port: ""/' "$INSTALL_DIR/config.yaml"
+      echo ">>> 已自动清空旧配置里的 sub-store-port（精简版无需 Sub-Store，留空避免 8299 连接报错）"
+    fi
   else
     cp -f "$DIR/config.yaml" "$INSTALL_DIR/config.yaml"
     chmod 600 "$INSTALL_DIR/config.yaml"
     echo ">>> 已写入默认配置：$INSTALL_DIR/config.yaml"
-    echo ">>> 请务必修改其中的 sub-urls（订阅链接）和 api-key（Web 面板密码）"
+    echo ">>> 请务必修改其中的 sub-urls（订阅链接）；api-key 留空=免登录；sub-store-port 保持留空 \"\""
   fi
 
   cp -f "$DIR/README.md" "$INSTALL_DIR/README.md" 2>/dev/null || true
