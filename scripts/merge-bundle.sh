@@ -23,6 +23,21 @@ miss=""
 for d in "$@"; do
   src=$(ls -d "$BDIR"/"$d"/ipkg-*/"$d" 2>/dev/null | head -1)
   if [ -z "$src" ] || [ ! -d "$src" ]; then
+    # LuCI 的 i18n 子包有时由 luci.mk 在线生成，build_dir 里的目录名不稳定；
+    # 直接从编译树里按 passwall2.zh-cn.lmo 这种文件名兜底捞回来。
+    case "$d" in
+      luci-i18n-*-zh-cn)
+        app=${d#luci-i18n-}
+        app=${app%-zh-cn}
+        lmo=$(find "$BDIR" -type f -name "$app.zh-cn.lmo" 2>/dev/null | head -1)
+        if [ -n "$lmo" ]; then
+          mkdir -p "$DEST/usr/lib/lua/luci/i18n"
+          cp -fp "$lmo" "$DEST/usr/lib/lua/luci/i18n/"
+          echo "  + $d（从编译树直接补入 $app.zh-cn.lmo）"
+          continue
+        fi
+        ;;
+    esac
     echo "  - $d 没有编译产物，跳过" >&2
     miss="$miss $d"
     continue
@@ -30,6 +45,21 @@ for d in "$@"; do
   n=$(find "$src" -type f | wc -l)
   echo "  + $d ($n 个文件)"
   cp -fpR "$src"/. "$DEST"/
+  # 即使包目录匹配，也兜底确认 .lmo 真的并进来了
+  case "$d" in
+    luci-i18n-*-zh-cn)
+      app=${d#luci-i18n-}
+      app=${app%-zh-cn}
+      if [ ! -f "$DEST/usr/lib/lua/luci/i18n/$app.zh-cn.lmo" ]; then
+        lmo=$(find "$BDIR" -type f -name "$app.zh-cn.lmo" 2>/dev/null | head -1)
+        if [ -n "$lmo" ]; then
+          mkdir -p "$DEST/usr/lib/lua/luci/i18n"
+          cp -fp "$lmo" "$DEST/usr/lib/lua/luci/i18n/"
+          echo "  + 补入 $app.zh-cn.lmo"
+        fi
+      fi
+      ;;
+  esac
   # 某些包装到 rootfs-overlay/ 子目录，摊平到包根
   if [ -d "$DEST/rootfs-overlay" ]; then
     cp -fpR "$DEST"/rootfs-overlay/. "$DEST"/
