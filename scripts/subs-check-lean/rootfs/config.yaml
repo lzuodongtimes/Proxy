@@ -28,6 +28,10 @@ success-limit: 0   # 可用节点数量上限, 0 表示不限制
 sub-urls:   # 订阅地址列表
   - http://127.0.0.1:8199/all.yaml
 # - http://127.0.0.1:8199/base64.txt   # 与 all.yaml 同源同节点, 仅格式不同
+# https://gist.githubusercontent.com/{你的Github用户名}/{你的Gist ID}/raw/mihomo.yaml
+# https://gist.githubusercontent.com/lzuodongtimes/677dffa9463f095546fd6a5712725372/raw/mihomo.yaml
+# https://gist.githubusercontent.com/{你的Github用户名}/{你的Gist ID}/raw/base64.txt
+# https://gist.githubusercontent.com/lzuodongtimes/677dffa9463f095546fd6a5712725372/raw/base64.txt
 
   - https://raw.githubusercontent.com/snakem982/proxypool/main/source/clash-meta-2.yaml
   - https://gh-proxy.org/https://raw.githubusercontent.com/snakem982/proxypool/main/source/clash-meta-2.yaml
