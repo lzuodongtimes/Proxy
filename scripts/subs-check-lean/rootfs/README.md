@@ -6,21 +6,21 @@
 
 ## 安装
 
-在光猫 SSH（root）里执行一条命令：自动下载、解压、安装到 `/subs-check`、注册开机自启，装完删除压缩包。
+在光猫 SSH（root）里执行一条命令：自动下载、解压、**进入脚本菜单**，是否安装由你自己选。
 
-脚本 `subs-check.sh` 支持交互菜单：`sh subs-check.sh` 会给出选项 **1) 安装 2) 卸载 0) 退出**；也可以直接带参数 `sh subs-check.sh install` / `sh subs-check.sh uninstall`。
+命令只负责下载解压并打开菜单，**不会直接安装**。菜单会显示 **1) 安装 2) 卸载 0) 退出**：输入 `1` 回车才会安装（装到 `/subs-check`、注册开机自启，装完删除压缩包）；不想装就输 `0` 退出。
 安装后脚本会保存为 `/subs-check/subs-check.sh`（同名），以后运行 `sh /subs-check/subs-check.sh` 选 2 即可卸载。
 
 arm64（光猫）：
 
 ```sh
-cd /tmp && wget -q https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh install
+cd /tmp && wget -q https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh
 ```
 
 如果光猫上没有 wget 支持 https，可改用 curl：
 
 ```sh
-cd /tmp && curl -fL -o subs-check-lean-arm64.tar.gz https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh install
+cd /tmp && curl -fL -o subs-check-lean-arm64.tar.gz https://github.com/lzuodongtimes/Proxy/releases/download/subs-check-lean-arm64/subs-check-lean-arm64.tar.gz && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh
 ```
 
 ## 手动上传安装（先把压缩包装到光猫再装）
@@ -37,10 +37,10 @@ scp subs-check-lean-arm64.tar.gz root@光猫IP:/tmp/
 然后 SSH 登录光猫（root）执行：
 
 ```sh
-cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh install
+cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-check.sh
 ```
 
-安装脚本会自动装到 `/subs-check`、设为开机自启，并在装完后删除 `/tmp/subs-check-lean` 解压目录和压缩包。
+同样只进菜单、不直接安装：输入 `1` 回车才安装；安装脚本会装到 `/subs-check`、设为开机自启，并在装完后删除 `/tmp/subs-check-lean` 解压目录和压缩包。
 如果压缩包传在别的目录（比如 U 盘挂载点），`cd` 到那个目录解压后执行 `sh subs-check-lean/subs-check.sh` 即可，压缩包同样会被删除。
 
 ## 安装后
