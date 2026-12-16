@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """给上游 beck-8/subs-check 打上「精简版（无 Node.js / Sub-Store）」补丁。
 
-改动共五处，且都做了锚点断言，上游变动导致锚点对不上时会明确报错：
+改动共八处，且都做了锚点断言，上游变动导致锚点对不上时会明确报错：
 1. app/app.go          —— 未内嵌 Node/Sub-Store 时强制关闭 sub-store-port
 2. assets/sub_run.go   —— RunSubStoreService 在无内嵌 Node 时直接返回，避免空资源循环报错
 3. save/save.go        —— 没有 Sub-Store 时由本程序生成 base64.txt（BuildBase64Subscription）
 4. app/server.go       —— 鉴权中间件动态读取全局 api-key（改配置即时生效）；api-key 留空时免登录直接放行
 5. app/server.go       —— api-key 留空时不再生成随机密码，保持为空以实现免登录
+6. config/config.go    —— 新增 max-nodes 参数（测速后按速度取前 N 个节点）
+7. save/save.go        —— save.go 引入 sort 包
+8. save/save.go        —— 保存前按 Speed 降序排序并截断到 max-nodes
 """
 import sys
 from pathlib import Path
@@ -125,6 +128,50 @@ def main() -> None:
 		}
 """,
         "Web 面板为免登录模式",
+    )
+
+    # 6. 新增 max-nodes 配置字段：测速后按速度取前 N 个节点（0=不限制，保持原序）
+    patch_once(
+        src / "config/config.go",
+        '''	MinSpeed             int       `yaml:"min-speed"`
+	Timeout              int       `yaml:"timeout"`''',
+        '''	MinSpeed             int       `yaml:"min-speed"`
+	Timeout              int       `yaml:"timeout"`
+	MaxNodes             int       `yaml:"max-nodes"` // 精简版补丁：测速后按速度降序取前 N 个节点，0=不限制''',
+        'yaml:"max-nodes"',
+    )
+
+    # 7. save.go 需要 sort 包
+    patch_once(
+        src / "save/save.go",
+        '''	"net/http"
+
+	"github.com/beck-8/subs-check/check"''',
+        '''	"net/http"
+	"sort"
+
+	"github.com/beck-8/subs-check/check"''',
+        '\t"sort"',
+    )
+
+    # 8. 保存前按速度降序排序并截断到 max-nodes。
+    #    放在 ① history 写入之后、② 展示名渲染之前：history 保留全部通过节点，
+    #    all.yaml / base64 / 结果页 / gist 都只包含前 N 个。无测速时 Speed 全 0，排序不改变结果。
+    patch_once(
+        src / "save/save.go",
+        '''	// ② 原地 mutate:把每个 proxy 的 name 改成最终展示名''',
+        '''	// 精简版补丁：测速后按速度降序取前 max-nodes 个节点（0=不限制）。
+	// 放在 history 之后、展示名渲染之前，保证 all.yaml / base64 / 结果页一致。
+	if n := config.GlobalConfig.MaxNodes; n > 0 && len(results) > n {
+		sort.SliceStable(results, func(i, j int) bool {
+			return results[i].Speed > results[j].Speed
+		})
+		slog.Info("精简版补丁: 按速度取前 N 个节点", "max-nodes", n, "before", len(results), "after", n)
+		results = results[:n]
+	}
+
+	// ② 原地 mutate:把每个 proxy 的 name 改成最终展示名''',
+        "精简版补丁: 按速度取前 N 个节点",
     )
 
     print("all patches applied")
