@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """给上游 beck-8/subs-check 打上「精简版（无 Node.js / Sub-Store）」补丁。
 
-改动只有三处，且都做了锚点断言，上游变动导致锚点对不上时会明确报错：
+改动共四处，且都做了锚点断言，上游变动导致锚点对不上时会明确报错：
 1. app/app.go          —— 未内嵌 Node/Sub-Store 时强制关闭 sub-store-port
 2. assets/sub_run.go   —— RunSubStoreService 在无内嵌 Node 时直接返回，避免空资源循环报错
 3. save/save.go        —— 没有 Sub-Store 时由本程序生成 base64.txt（BuildBase64Subscription）
+4. app/server.go       —— 鉴权中间件改为动态读取全局 api-key：改配置文件后热重载立即生效，无需重启
 """
 import sys
 from pathlib import Path
@@ -74,6 +75,24 @@ def main() -> None:
 	}
 """,
         "base64Data = BuildBase64Subscription(results)",
+    )
+
+    # 4. 修复「改了 api-key 不生效」：上游 authMiddleware(key) 在启动时按值捕获 key，
+    #    配置文件热重载只更新 config.GlobalConfig.APIKey，中间件里的旧 key 不变。
+    #    改为中间件内动态取全局值，改完配置即刻生效，无需重启服务。
+    patch_once(
+        src / "app/server.go",
+        """func (app *App) authMiddleware(key string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		apiKey := c.GetHeader("X-API-Key")
+		if subtle.ConstantTimeCompare([]byte(apiKey), []byte(key)) != 1 {""",
+        """func (app *App) authMiddleware(_ string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		apiKey := c.GetHeader("X-API-Key")
+		// 精简版补丁：动态读取全局 api-key，配置文件热重载后新密码立即生效，无需重启
+		key := config.GlobalConfig.APIKey
+		if subtle.ConstantTimeCompare([]byte(apiKey), []byte(key)) != 1 {""",
+        "动态读取全局 api-key",
     )
 
     print("all patches applied")
