@@ -99,6 +99,8 @@ grep GOMEMLIMIT /etc/init.d/subs-check   # 确认已改
 | `speed-test-url` | Apple 官方 CDN | 测速文件地址，留空表示关闭测速。 |
 | `success-limit` | `0` | 可用节点数量上限，0 表示不限制，本轮测完全部节点。 |
 | `rename-node` | `true` | 节点名附加地区与测速标签。 |
+| `media-check` | `true` | 流媒体解锁检测开关，关闭后 `platforms` 不生效。 |
+| `platforms` | 9 个平台 | 解锁检测列表：iprisk / tiktok / youtube / netflix / disney / openai / gemini / claude / spotify；顺序即节点名里的标签顺序。 |
 | `github-proxy` | `https://ghproxy.net/` | GitHub 下载代理，用于拉取订阅，仅支持单个地址。 |
 | `max-nodes` | 未设置 | 精简版补丁参数：开启测速后按速度降序保留最快的前 N 个节点写入 all.yaml / base64.txt，0 或不设置表示不限制。需要时自行添加。 |
 

@@ -10,6 +10,7 @@
 6. config/config.go    —— 新增 max-nodes 参数（测速后按速度取前 N 个节点）
 7. save/save.go        —— save.go 引入 sort 包
 8. save/save.go        —— 保存前按 Speed 降序排序并截断到 max-nodes
+9. init.go             —— 把 time.Local 固定为东八区，确保日志时间恒为北京时间（不依赖 TZ 环境变量 / 系统时区库）
 """
 import sys
 from pathlib import Path
@@ -172,6 +173,41 @@ def main() -> None:
 
 	// ② 原地 mutate:把每个 proxy 的 name 改成最终展示名''',
         "精简版补丁: 按速度取前 N 个节点",
+    )
+
+    # 9. 时区：光猫没有 /usr/share/zoneinfo，Go 读不到时区；tint 直接用 time.Now()
+    #    的 Location 打印时间，TZ 环境变量在部分 procd 环境不生效。直接把 time.Local
+    #    固定为 +8，确保日志时间恒为北京时间。所有时间格式化都走 time.Local。
+    patch_once(
+        src / "init.go",
+        '''import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"strings"
+''',
+        '''import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"strings"
+	"time"
+''',
+        '\t"time"\n\n\t"github.com/beck-8/subs-check/app"',
+    )
+    patch_once(
+        src / "init.go",
+        '''func init() {
+	// 设置依赖库日志级别''',
+        '''func init() {
+	// 精简版补丁：光猫通常没有 /usr/share/zoneinfo，Go 的 TZ 环境变量在 procd 下也未必生效；
+	// 直接把本地时区固定为东八区，tint 日志与所有 time.Local 格式化均输出北京时间。
+	time.Local = time.FixedZone("CST", 8*3600)
+
+	// 设置依赖库日志级别''',
+        'time.Local = time.FixedZone',
     )
 
     print("all patches applied")

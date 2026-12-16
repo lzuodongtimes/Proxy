@@ -19,6 +19,17 @@ sub-urls-concurrent: 4   # 订阅拉取并发数, 加快每轮检测
 github-proxy: "https://ghproxy.net/"   # GitHub 下载代理 用于拉取订阅, 仅支持单个地址
 rename-node: true   # 节点重命名开关, 开启后节点名附加地区与测速标签
 success-limit: 0   # 可用节点数量上限, 0 表示不限制
+media-check: true   # 流媒体解锁检测开关, 关闭时 platforms 不生效
+platforms:   # 解锁检测平台列表
+  - iprisk
+  - tiktok
+  - youtube
+  - netflix
+  - disney
+  - openai
+  - gemini
+  - claude
+  - spotify
 sub-urls:   # 订阅地址列表
   - http://127.0.0.1:8199/all.yaml
 # - http://127.0.0.1:8199/base64.txt   # 与 all.yaml 同源同节点, 仅格式不同
