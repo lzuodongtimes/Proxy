@@ -31,7 +31,7 @@ output-dir: "/tmp/subs-check-output"
 # Web 控制面板（http://光猫IP:8199/admin）
 enable-web-ui: true
 # 面板登录密钥，务必改成自己的强口令
-api-key: "change-me-please"
+api-key: "admin"
 
 callback-script: ""
 apprise-api-server: ""
