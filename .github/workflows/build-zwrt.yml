@@ -86,6 +86,30 @@ jobs:
           echo "源码提交: $(git rev-parse --short HEAD)"
           [ -f feeds.conf.default ] || { echo "::error::源仓库没有 feeds.conf.default"; exit 1; }
 
+      - name: Harden libffi InstallDev (fix python3 ffi.h missing)
+        run: |
+          cd /tmp/pw
+          python3 - <<'PY'
+          p = "package/libs/libffi/Makefile"
+          lines = open(p).read().splitlines(True)
+          hit = None
+          for i, l in enumerate(lines):
+              if "GNU_TARGET_NAME)*/fficonfig.h" in l:
+                  hit = i
+                  break
+          if hit is None:
+              print("libffi InstallDev 里没有 fficonfig.h 拷贝行，跳过")
+          else:
+              assert "$(CP)" in lines[hit-1], lines[hit-1]
+              repl = "\tsh -c 'cp -fpR \"$(PKG_BUILD_DIR)\"/*/fficonfig.h \"$(1)/usr/include/\" 2>/dev/null || true'\n"
+              lines[hit-1:hit+2] = [repl]
+              open(p, "w").write("".join(lines))
+              print("已把硬编码的 $(GNU_TARGET_NAME)* 拷贝改成容错 glob")
+          PY
+          echo "--- 加固后的 libffi InstallDev"
+          sed -n '/InstallDev/,+24p' package/libs/libffi/Makefile | grep -n "fficonfig" || true
+          grep -q "2>/dev/null || true" package/libs/libffi/Makefile || { echo "::error::libffi 加固没生效"; exit 1; }
+
       - name: 配置 feeds（精简 + immortalwrt 基础 feed）
         run: |
           cd /tmp/pw
