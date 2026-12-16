@@ -107,13 +107,13 @@ grep GOMEMLIMIT /etc/init.d/subs-check
 | --- | --- | --- |
 | `concurrent` | `24` | 节点测活并发数，1.1 光猫实测值 |
 | `media-concurrent` | `8` | 媒体检测并发数 |
-| `speed-concurrent` | `12` | 测速并发数 |
+| `speed-concurrent` | `8` | 测速并发数，降低以减少带宽争抢 |
 | `sub-urls-concurrent` | `4` | 订阅同时拉取数，加快每轮检测；内存紧张可调低到 2 或 1 |
 | `check-interval` | `60` | 检测间隔，单位分钟 |
 | `timeout` | `3000` | 节点测活超时，单位毫秒 |
-| `min-speed` | `1024` | 测速达标下限，配置值按 KB/s 填写，1024 即 1 MB/s |
+| `min-speed` | `512` | 测速达标下限，配置值按 KB/s 填写，512 即 500 KB/s |
 | `download-timeout` | `10` | 测速下载超时，单位秒 |
-| `download-mb` | `3` | 单节点测速下载量，单位 MB |
+| `download-mb` | `2` | 单节点测速下载量，单位 MB |
 | `speed-test-url` | Apple 官方 CDN | 测速文件地址，留空表示关闭测速 |
 | `success-limit` | `0` | 可用节点数量上限，0 表示不限制，本轮测完全部节点 |
 | `rename-node` | `true` | 节点名附加地区与测速标签 |

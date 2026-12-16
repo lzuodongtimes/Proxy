@@ -6,12 +6,12 @@
 
 concurrent: 24   # 节点测活并发数
 media-concurrent: 8   # 媒体检测并发数
-speed-concurrent: 12   # 测速并发数
+speed-concurrent: 8   # 测速并发数, 降低以减少带宽争抢提升通过率
 check-interval: 60   # 检测间隔, 单位分钟
 timeout: 3000   # 节点测活超时, 单位毫秒
-min-speed: 1024   # 测速达标下限 1 MB/s, 程序配置值按 KB/s 填写
+min-speed: 512   # 测速达标下限 500 KB/s, 程序配置值按 KB/s 填写
 download-timeout: 10   # 测速下载超时, 单位秒
-download-mb: 3   # 单节点测速下载量, 单位 MB
+download-mb: 2   # 单节点测速下载量, 单位 MB
 speed-test-url: "https://mensura.cdn-apple.com/api/v1/gm/large"   # 测速文件地址 Apple官方CDN 不限速, 留空表示关闭测速
 save-method: gist   # 结果保存方式, 可选 gist 或 local
 github-gist-id: 677dffa9463f095546fd6a5712725372   # Gist 标识, 保存方式为 gist 时必填
