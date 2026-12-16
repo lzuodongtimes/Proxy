@@ -86,6 +86,32 @@ cd /tmp && tar -xzf subs-check-lean-arm64.tar.gz && sh subs-check-lean/subs-chec
 - 日志：`/tmp/subs-check.log`；检测结果：`/tmp/subs-check-output/`
 - 服务控制：`/etc/init.d/subs-check start|stop|restart`
 
+### 小内存光猫优化（重要，默认已调好）
+
+默认配置和启动脚本已针对约 432MB RAM 的光猫调优，全新安装开箱即用。原理与手动调整方法：
+
+**内存硬约束 GOMEMLIMIT**：subs-check 是 Go 程序，启动脚本已设 `GOMEMLIMIT=150MiB`，让 Go 运行时主动把堆压在软上限内，避免被内核 OOM 杀掉。这是"软目标"非硬天花板，实际 RSS 略高（实测峰值约 175MB），但留出安全余量。修改方法：
+
+```sh
+sed -i 's/GOMEMLIMIT=[0-9]*MiB/GOMEMLIMIT=256MiB/' /etc/init.d/subs-check
+/etc/init.d/subs-check restart
+grep GOMEMLIMIT /etc/init.d/subs-check
+```
+
+经验值 `GOMEMLIMIT ≈ 可用内存 × 0.8`。
+
+**config.yaml 关键参数（默认已优化）**：
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `sub-urls-concurrent` | `2` | 订阅同时拉取数，OOM 头号元凶，**勿调大** |
+| `concurrent` | `12` | 节点检测并发，实测最快且稳，再高反慢 |
+| `speed-test-url` | `""` | 留空=关测速提速；要测速排序再填 URL |
+| `success-limit` | `20` | 凑够 20 个可用节点即停，控制每轮时长 |
+| `download-mb` | `2` | 测速下载量，关测速时无影响 |
+
+策略：订阅串行拉取压内存峰值 + GOMEMLIMIT 兜底 + 关测速提速 + success-limit 控时长。这样能全保留订阅源、一轮几十秒、不 OOM。改完保存自动生效或 `/etc/init.d/subs-check restart`。
+
 ### 一键卸载
 
 方式一（菜单）：运行 `sh /subs-check/subs-check.sh`，输入 `2` 回车。
