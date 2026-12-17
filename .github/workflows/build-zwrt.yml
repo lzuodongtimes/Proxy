@@ -5,14 +5,16 @@ name: Build ZWRT 6 proxy LuCI packages
 # - feeds update/install 由 scripts/build-packages-zwrt.sh 自动跑（feed 覆盖、先 update 后 install）
 # - 只编六个面板及依赖，整体流程与 build-proxy.yml 一致
 # - 不签名（设备上直接 apk add --allow-untrusted）；kmod 由设备固件源提供
+# - 2026-12-17：上游把默认分支 main 改名为 master（git clone -b main 直接 exit 128），
+#   默认 ref 改为 master，并给克隆步加“回退默认分支”兕底，上游再改名也不会挂在第 5 步。
 
 on:
   workflow_dispatch:
     inputs:
       zwrt_ref:
-        description: 源码分支（fxfall/ZWRT，默认 main；留空用默认）
+        description: 源码分支（fxfall/ZWRT，默认 master；留空用默认）
         required: false
-        default: main
+        default: master
   schedule:
     - cron: '0 21 * * 0'
   push:
@@ -35,7 +37,7 @@ jobs:
       FW_TARGET: zwrt
       SOC: zx279133
       SRC_REPO: fxfall/ZWRT
-      SRC_REF: ${{ inputs.zwrt_ref || 'main' }}
+      SRC_REF: ${{ inputs.zwrt_ref || 'master' }}
       TZ: Asia/Shanghai
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -81,9 +83,14 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf /tmp/pw
-          git clone --depth 1 -b "$SRC_REF" "https://github.com/$SRC_REPO.git" /tmp/pw
+          # 上游改过分支名（main->master），克隆失败时回退克隆默认分支，不让流程挂在克隆步。
+          git clone --depth 1 -b "$SRC_REF" "https://github.com/$SRC_REPO.git" /tmp/pw || {
+            echo "::warning::分支 $SRC_REF 克隆失败（上游可能改名），回退克隆默认分支"
+            rm -rf /tmp/pw
+            git clone --depth 1 "https://github.com/$SRC_REPO.git" /tmp/pw
+          }
           cd /tmp/pw
-          echo "源码提交: $(git rev-parse --short HEAD)"
+          echo "源码提交: $(git rev-parse --short HEAD)（分支 $(git rev-parse --abbrev-ref HEAD)）"
           [ -f feeds.conf.default ] || { echo "::error::源仓库没有 feeds.conf.default"; exit 1; }
 
       - name: Harden libffi InstallDev (fix python3 ffi.h missing)
