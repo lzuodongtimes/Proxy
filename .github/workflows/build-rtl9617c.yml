@@ -263,6 +263,9 @@ jobs:
             echo "手动安装（先传到设备 /tmp，不签名，用 --allow-untrusted）："
             echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
             echo "同一时间只开一个面板。装完建议 reboot 一次。"
+            echo
+            echo "没编过的包："
+            if [ -s /tmp/failed.txt ]; then sort -u /tmp/failed.txt; else echo "（无）"; fi
           } > "$NOTES"
 
           FILES=()

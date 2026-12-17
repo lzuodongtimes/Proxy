@@ -1,20 +1,20 @@
-name: Build proxy LuCI packages for ZWRT
+name: Build ZWRT 6 proxy LuCI packages
 
-# 为 fxfall/ZWRT 固件编译 6 个代理面板整合包。
-# 源码直接克隆 fxfall/ZWRT @ next（ImmortalWrt 25.12 基线 / 内核 7.3.9 / zte-zx279133 target）。
-# 结构与 an758x/rtl9617c 成功线一致：在线克隆 + 精简 feeds + 内联 config + Build kernel。
-# 架构 aarch64_cortex-a53、apk 体系；内核 7.3.9 与本源码强绑定，故独立 release。
-# 不引用任何「固件 Action 仓库」名称；不签名，装包一律 apk add --allow-untrusted /tmp/proxy-bundle-*.apk。
+# ZWRT（fwk23b/HGU_ZTE_ZX279133）代理面板包编译。
+# - 源码: fxfall/ZWRT（ImmortalWrt 25.12 基线 / zte-zx279133）
+# - feeds update/install 由 scripts/build-packages-zwrt.sh 自动跑（feed 覆盖、先 update 后 install）
+# - 只编六个面板及依赖，整体流程与 build-proxy.yml 一致
+# - 不签名（设备上直接 apk add --allow-untrusted）；kmod 由设备固件源提供
 
 on:
   workflow_dispatch:
     inputs:
       zwrt_ref:
-        description: 源码分支（fxfall/ZWRT，默认 next；留空用默认）
+        description: 源码分支（fxfall/ZWRT，默认 main；留空用默认）
         required: false
-        default: next
+        default: main
   schedule:
-    - cron: '0 22 * * 3'
+    - cron: '0 21 * * 0'
   push:
     paths:
       - '.github/workflows/build-zwrt.yml'
@@ -30,12 +30,12 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 420
+    timeout-minutes: 300
     env:
       FW_TARGET: zwrt
       SOC: zx279133
       SRC_REPO: fxfall/ZWRT
-      SRC_REF: ${{ inputs.zwrt_ref || 'next' }}
+      SRC_REF: ${{ inputs.zwrt_ref || 'main' }}
       TZ: Asia/Shanghai
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -50,7 +50,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache \
             /usr/local/share/boost /usr/share/swift /usr/share/miniconda /opt/pipx \
             /usr/lib/jvm /opt/google/chrome /usr/local/aws-cli /usr/local/aws-sam-cli \
-            /usr/local/julia /usr/local/.ghcup /usr/local/share/powershell /opt/microsoft \
+            /usr/local/julia /root/.ghcup /usr/local/share/powershell /opt/microsoft \
             /root/.cache /tmp/* /var/tmp/* 2>/dev/null || true
           sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
           docker system prune -af --volumes || true
@@ -115,13 +115,15 @@ jobs:
               print("已把硬编码的 $(GNU_TARGET_NAME)* 拷贝改成容错 glob:", p)
           PY
           echo "--- libffi 加固检查完成"
+
       - name: 配置 feeds（精简 + immortalwrt 基础 feed）
         run: |
           cd /tmp/pw
-          # 源仓库自带 feeds 含 routing/telephony，且 luci 是 fxfall 定制 fork（缺 ssr-plus）。
-          # 实测套路：只保留 6 面板真正需要的基础 feed——immortalwrt packages + luci + small。
-          # small 补齐 ssr-plus 与 xray/sing-box/mihomo 核心；kmod 由设备固件源提供，routing/
-          # telephony 用不到且可能触发 kconfig 循环依赖（rtl 线踩过坑），全部去掉。
+          # 源仓库默认 feeds 会触发 kconfig 循环依赖（video 的 qt5/qt6、rtl9617c 的 fttr/qos-v2、
+          # small 的 homeproxy<->sing-box），实测 make tools/install 直接 Error 2。
+          # 只保留编译 6 面板真正需要的基础 feed：packages + luci（用 immortalwrt 版，与 an758x 成功线
+          # 一致，homeproxy 依赖写法不与 small 的 sing-box 成环）+ small（面板与核心二进制）。
+          # kmod 依赖由设备固件源提供，video/telephony/toys feed 不需要，全部去掉。
           cat > feeds.conf.default <<'FEEDS'
           src-git packages https://github.com/immortalwrt/packages.git
           src-git luci https://github.com/immortalwrt/luci.git
@@ -138,12 +140,12 @@ jobs:
       - name: 准备基础 config（签名密钥）
         run: |
           cd /tmp/pw
-          # 基准 config 内联在本 workflow，不依赖任何外部仓库——改名/删除都不影响编译。
-          # target 用 zte/zx279133（ZWRT 的 aarch64/cortex-a53 平台），其余包组合由
-          # build-packages-zwrt.sh 重新裁剪决定。
+          # 基准 config 内联在本 workflow，不依赖任何外部固件仓库——
+          # 固件 Action 仓库改名/删除都不影响编译。只保留 target 关键项，
+          # 其余包组合由 build-packages-zwrt.sh 重新裁剪决定。
           cat > .config <<'ZWRT_CONFIG'
-          CONFIG_TARGET_zte=y
           CONFIG_TARGET_zte_zx279133=y
+          CONFIG_TARGET_zte_zx279133_generic=y
           CONFIG_TARGET_MULTI_PROFILE=y
           CONFIG_TARGET_PER_DEVICE_ROOTFS=y
           CONFIG_LUCI_LANG_zh_Hans=y
@@ -151,16 +153,17 @@ jobs:
           # 强制 apk 体系
           sed -i 's|^# *CONFIG_USE_APK is not set|CONFIG_USE_APK=y|' .config
           grep -q '^CONFIG_USE_APK=y' .config || echo 'CONFIG_USE_APK=y' >> .config
-          # apk 构建流程需要一对密钥；用 Proxy 仓库现成固定密钥保证构建可靠，
-          # 但装包用 --allow-untrusted，设备上无需装公钥。
+          # apk 构建流程需要一对密钥（BUILD_KEY_APK_SEC/PUB）。用 Proxy 仓库现成的固定密钥，
+          # 保证构建标准可靠；但装包时用 --allow-untrusted，设备上无需装公钥。
           for k in CONFIG_SIGN_EACH_PACKAGE CONFIG_SIGNED_PACKAGES; do
             sed -i "s|^# *${k} is not set|${k}=y|" .config
             grep -q "^${k}=y" .config || echo "${k}=y" >> .config
           done
           [ -f "$GITHUB_WORKSPACE/keys/private-key.pem" ] && cp "$GITHUB_WORKSPACE/keys/private-key.pem" /tmp/pw/
           [ -f "$GITHUB_WORKSPACE/keys/public-key.pem" ] && cp "$GITHUB_WORKSPACE/keys/public-key.pem" /tmp/pw/
-          # 关键：最小 config 必须跑 defconfig 补全，否则 make tools/install 回退 menuconfig
-          # 在无终端 CI 里 "Error opening terminal: unknown" 失败（实测踩坑）。
+          # 关键：用最小 config 必须跑 defconfig 补全成完整 .config。
+          # 否则 make tools/install 发现 config 未初始化会回退到 menuconfig，
+          # CI 无终端直接 "Error opening terminal: unknown" 失败（实测踩坑）。
           make defconfig
           echo "=== config 关键项（defconfig 后）==="
           grep -E 'CONFIG_(TARGET_ARCH_PACKAGES|TARGET_BOARD|USE_APK|SIGN_EACH_PACKAGE|SIGNED_PACKAGES)' .config
@@ -174,8 +177,10 @@ jobs:
       - name: Build kernel (kmods must match the device kernel)
         run: |
           cd /tmp/pw
-          # 关键：luci-app-passwall 等依赖 kmod-nft-* / kmod-tun 内核模块，
-          # 必须先编出内核与头文件，否则编面板时 kmod 一律 failed to build。
+          # 关键：luci-app-passwall 等依赖 kmod-nft-* / gpio-button-hotplug 内核模块，
+          # 必须先编出内核与其头文件，否则编面板时 kmod 一律 failed to build。
+          # ZWRT 构建树里挂载 target/linux/zte 时务必先把模块准备好，
+          # 否则 kmod-dummy / kmod-tun 等全部 fallback 失败。
           if make -j"$(nproc)" target/linux/compile > /tmp/log-kernel.txt 2>&1; then
             echo "内核编译成功"
           else
@@ -261,6 +266,9 @@ jobs:
             echo "手动安装（先传到设备 /tmp，不签名，用 --allow-untrusted）："
             echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
             echo "同一时间只开一个面板。装完建议 reboot 一次。"
+            echo
+            echo "没编过的包："
+            if [ -s /tmp/failed.txt ]; then sort -u /tmp/failed.txt; else echo "（无）"; fi
           } > "$NOTES"
 
           FILES=()

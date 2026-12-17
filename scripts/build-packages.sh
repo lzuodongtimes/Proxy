@@ -19,6 +19,11 @@
 # 10) kmod 的 apk 落在 bin/targets/<board>/<subtarget>/packages/，不在 bin/packages——检查与收集都要看那里。
 # 11) 二进制包名≠源码目录名：simple-obfs 的包是 simple-obfs-client/server；默认开启的可选后端
 #     （haproxy/smartdns/ipt2socks）也要并进整合包，否则面板对应功能缺二进制。
+# 13) 二进制包名坑之二（12-17 实测）：shadowsocksr-libev 只是源码目录名，真实二进制包是
+#     shadowsocksr-libev-ssr-{check,local,nat,redir,server}；另外 sing-box 的 full 变体默认开
+#     Naive 出站（with_naive_outbound），二进制 NEEDED libcronet.so（immortalwrt/packages 的
+#     libs/libcronet 提供），必须把 libcronet 一并并进整合包，否则 CheckDependencies 判缺库、
+#     设备上 sing-box 也起不来。条件依赖（+CONFIG:包名）不能被依赖过滤丢掉，见 gen() 里的 sed。
 set -uo pipefail
 
 cd /tmp/pw || exit 1
@@ -63,8 +68,16 @@ run_make() {
 }
 
 find_tgt() {
-  local c
+  local c mf dir
   for c in "package/$1" package/feeds/*/"$1"; do [ -d "$c" ] && { echo "$c"; return 0; }; done
+  # 二进制包名≠源码目录名时（如 shadowsocksr-libev-ssr-redir 来自 shadowsocksr-libev/，
+  # 没有以它命名的目录），从 tmp/.packageinfo 的 Source-Makefile 反查源码目录兜底（坑 #13）。
+  mf=$(awk -v p="$1" '$1=="Package:"{f=($2==p)} f&&$1=="Source-Makefile:"{print $2;exit}' tmp/.packageinfo 2>/dev/null)
+  dir=${mf%/Makefile}
+  if [ -n "$mf" ] && [ -d "$dir" ]; then
+    case "$dir" in package/*) echo "$dir";; *) echo "package/$dir";; esac
+    return 0
+  fi
   return 1
 }
 
@@ -72,12 +85,16 @@ find_tgt() {
 echo "=== 生成六个整合包元包"
 TMPL="$GITHUB_WORKSPACE/scripts/bundle.Makefile.template"
 [ -f "$TMPL" ] || { echo "::error::找不到 $TMPL"; exit 1; }
-SYS_DEPS="+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml"
+# 系统级依赖：an758x/ZWRT 用全家桶；RTL9617C 线经 SYS_DEPS_OVERRIDE 传精简版。
+SYS_DEPS="${SYS_DEPS_OVERRIDE:-+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml}"
 gen() {
   local name="$1" title="$2" pkgs="$3" d="package/proxy-bundle-$1" extra m
   BPK["$name"]="$pkgs"
-  # 被合并包自己的运行时依赖并集（去掉它们自身，避免 apk 再去拉已并进包里的包）
-  extra=$(awk -v pkgs="$pkgs" 'BEGIN{n=split(pkgs,a," ");for(i=1;i<=n;i++)want[a[i]]=1} /^Package: /{p=$2} /^Depends: /{if(want[p]){s=$0;sub(/^Depends: /,"",s);print s}}' tmp/.packageinfo 2>/dev/null | tr ' ' '\n' | grep -E '^\+?[a-zA-Z0-9][a-zA-Z0-9._-]*$' | sort -u)
+  # 被合并包自己的运行时依赖并集（去掉它们自身，避免 apk 再去拉已并进包里的包）。
+  # 注意：条件依赖 token 形如 +SING_BOX_BUILD_NAIVE_OUTBOUND:libcronet，sed 把 CONFIG 前缀
+  # 剥掉只留包名——否则它会被下面的 grep 过滤丢掉，bundle 的 .provides 缺 libcronet.so
+  # 判缺库（坑 #13 的另一半根因）。
+  extra=$(awk -v pkgs="$pkgs" 'BEGIN{n=split(pkgs,a," ");for(i=1;i<=n;i++)want[a[i]]=1} /^Package: /{p=$2} /^Depends: /{if(want[p]){s=$0;sub(/^Depends: /,"",s);print s}}' tmp/.packageinfo 2>/dev/null | tr ' ' '\n' | sed 's/^[+a-zA-Z0-9_.@-]*:/+/' | grep -E '^\+?[a-zA-Z0-9][a-zA-Z0-9._-]*$' | sort -u)
   for m in $pkgs; do extra=$(printf '%s\n' "$extra" | grep -vx "+$m" | grep -vx "$m"); done
   extra=$(printf '%s\n' "$extra" | grep -v '^$' | tr '\n' ' ')
   mkdir -p "$d"
@@ -90,12 +107,12 @@ gen() {
   } > "$d/Makefile"
   echo "  $name：额外并入依赖 $(echo $extra | wc -w) 个"
 }
-gen passwall  "PassWall 整合包（含核心与中文）"   "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy smartdns v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
-gen passwall2 "PassWall2 整合包（含核心与中文）"  "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+gen passwall  "PassWall 整合包（含核心与中文）"   "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box libcronet chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy smartdns v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
+gen passwall2 "PassWall2 整合包（含核心与中文）"  "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box libcronet chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
 gen openclash "OpenClash 整合包（含 mihomo 与中文）" "luci-app-openclash mihomo geoview"
 gen nikki     "Nikki 整合包（含 mihomo 与中文）"     "luci-app-nikki luci-i18n-nikki-zh-cn nikki mihomo"
-gen ssr-plus  "SSR Plus+ 整合包（含核心与中文）"     "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks v2ray-geoip geoview dns2tcp tcping lyaml"
-gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box"
+gen ssr-plus  "SSR Plus+ 整合包（含核心与中文）"     "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev-ssr-check shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-nat shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks v2ray-geoip geoview dns2tcp tcping lyaml"
+gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box libcronet"
 
 # ---------- 2. 裁 .config ----------
 echo "=== 裁剪 .config（只留六个面板的依赖闭包）"
