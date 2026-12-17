@@ -9,7 +9,7 @@
 #     “call BuildPackage”），会报 No rule to make target——所以把模板内容直接内联进生成的 Makefile。
 #  4) 新增 package 目录后必须删掉 tmp/.packageinfo 强制重扫，否则新符号不会进 .config。
 #  5) openclash 不用 luci.mk，它没有独立的 luci-i18n-openclash-zh-cn 包，翻译内置在面板包里。
-#  6) 合并文件必须拷 $(BUILD_DIR)/<包>/ipkg-*/<包>/ 这一层（IDIR 布局），拷 ipkg-*/ 会嵌套包名目录。
+#  6) 合并文件必须拷 $(BUILD_DIR)/<包>/ipkg-*/<包>/ 这一层（IDIR 布局，坑 #6），拷 ipkg-*/ 会嵌套包名目录。
 #  7) 第一个面板要现编 Go 主机工具链+全部核心，超时放宽到 5400s；仍可能被切，
 #     所以失败面板重试一次 + 整合包阶段自动补编缺失核心，保证整合包不缺料。
 #  8) #27 实测：不带 V=s 时 include/verbose.mk 的 SILENT 会把子 make 的全部输出丢进 /dev/null，
@@ -20,10 +20,14 @@
 # 11) 二进制包名≠源码目录名：simple-obfs 的包是 simple-obfs-client/server；默认开启的可选后端
 #     （haproxy/smartdns/ipt2socks）也要并进整合包，否则面板对应功能缺二进制。
 # 13) 二进制包名坑之二（12-17 实测）：shadowsocksr-libev 只是源码目录名，真实二进制包是
-#     shadowsocksr-libev-ssr-{check,local,nat,redir,server}；另外 sing-box 的 full 变体默认开
-#     Naive 出站（with_naive_outbound），二进制 NEEDED libcronet.so（immortalwrt/packages 的
-#     libs/libcronet 提供），必须把 libcronet 一并并进整合包，否则 CheckDependencies 判缺库、
-#     设备上 sing-box 也起不来。条件依赖（+CONFIG:包名）不能被依赖过滤丢掉，见 gen() 里的 sed。
+#     shadowsocksr-libev-ssr-{check,local,nat,redir,server}；sing-box 的 full 变体默认开 Naive
+#     出站（with_naive_outbound），二进制 NEEDED libcronet.so（immortalwrt/packages 的
+#     libs/libcronet 提供），把 libcronet 一并并进整合包——包内自带 lib*.so* 自动进 .provides，
+#     CheckDependencies 不再判缺库，设备上 sing-box 也能直接跑。
+# 14) 别把条件依赖（+CONFIG:包名）剥成无条件依赖！曾把 +INCLUDE_NaiveProxy:naiveproxy、
+#     +INCLUDE_Shadowsocks_Rust_*:... 误并进 BUNDLE_DEPENDS，passwall 去编 Chromium
+#     （naiveproxy 4930 targets）、ssr-plus 去编 rustc+LLVM（3898 targets），双双撞 3000s 超时。
+#     条件依赖一律丢弃；真需要的库/二进制直接写进 BUNDLE_PKGS 一起合并。
 set -uo pipefail
 
 cd /tmp/pw || exit 1
@@ -35,6 +39,7 @@ mkdir -p "$OUT/bundle" "$OUT/apk" "$DIAG"
 # 合并逻辑必须在独立脚本里：元包 install 配方经 BuildPackage 的 $(eval) 展开两次，
 # 配方内写 $$d 这类 shell 变量会被 make 二次吃掉（$$src -> "rc"），实测六个包全挂。
 # 脚本是独立文件，内部 shell 变量不受 make 展开影响；配方只传单 $ 的 make 变量。
+# merge-bundle.sh 的调用约定是 <IDIR> <BUILD_DIR> <包名...>（见脚本头部），由模板决定。
 [ -f "$GITHUB_WORKSPACE/scripts/merge-bundle.sh" ] || { echo "::error::找不到 scripts/merge-bundle.sh"; exit 1; }
 cp "$GITHUB_WORKSPACE/scripts/merge-bundle.sh" /tmp/pw/merge-bundle.sh
 chmod +x /tmp/pw/merge-bundle.sh
@@ -91,10 +96,10 @@ gen() {
   local name="$1" title="$2" pkgs="$3" d="package/proxy-bundle-$1" extra m
   BPK["$name"]="$pkgs"
   # 被合并包自己的运行时依赖并集（去掉它们自身，避免 apk 再去拉已并进包里的包）。
-  # 注意：条件依赖 token 形如 +SING_BOX_BUILD_NAIVE_OUTBOUND:libcronet，sed 把 CONFIG 前缀
-  # 剥掉只留包名——否则它会被下面的 grep 过滤丢掉，bundle 的 .provides 缺 libcronet.so
-  # 判缺库（坑 #13 的另一半根因）。
-  extra=$(awk -v pkgs="$pkgs" 'BEGIN{n=split(pkgs,a," ");for(i=1;i<=n;i++)want[a[i]]=1} /^Package: /{p=$2} /^Depends: /{if(want[p]){s=$0;sub(/^Depends: /,"",s);print s}}' tmp/.packageinfo 2>/dev/null | tr ' ' '\n' | sed 's/^[+a-zA-Z0-9_.@-]*:/+/' | grep -E '^\+?[a-zA-Z0-9][a-zA-Z0-9._-]*$' | sort -u)
+  # 注意：条件依赖（+CONFIG:pkg）会被下面的 grep 过滤丢弃——这是有意的（坑 #14）：
+  # 剥前缀并进依赖会把 naiveproxy/shadowsocks-rust 这类编译风暴误拉进来；
+  # 真需要的东西（如 libcronet）直接写进 BUNDLE_PKGS 一起合并。
+  extra=$(awk -v pkgs="$pkgs" 'BEGIN{n=split(pkgs,a," ");for(i=1;i<=n;i++)want[a[i]]=1} /^Package: /{p=$2} /^Depends: /{if(want[p]){s=$0;sub(/^Depends: /,"",s);print s}}' tmp/.packageinfo 2>/dev/null | tr ' ' '\n' | grep -E '^\+?[a-zA-Z0-9][a-zA-Z0-9._-]*$' | sort -u)
   for m in $pkgs; do extra=$(printf '%s\n' "$extra" | grep -vx "+$m" | grep -vx "$m"); done
   extra=$(printf '%s\n' "$extra" | grep -v '^$' | tr '\n' ' ')
   mkdir -p "$d"
@@ -171,7 +176,13 @@ for n in $BUNDLES; do
   done
   run_make "bundle-$n" 3000 "/tmp/log-bundle-$n.txt" V=s -j1 "package/proxy-bundle-$n/compile" || echo "bundle-$n (failed)" >> /tmp/failed.txt
   f=$(find bin/packages bin/targets -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
-  if [ -n "$f" ]; then cp "$f" "$OUT/bundle/"; echo "  -> $(basename "$f") ($(du -h "$f" | cut -f1))"; fi
+  if [ -n "$f" ]; then
+    cp "$f" "$OUT/bundle/"; echo "  -> $(basename "$f") ($(du -h "$f" | cut -f1))"
+  else
+    # 防静默：make 过了但产物没找到也要报（12-17 passwall2 异常：编译显示 no-op 但无 apk）
+    echo "  !! proxy-bundle-$n 没找到产物"
+    echo "bundle-$n (产物未找到)" >> /tmp/failed.txt
+  fi
 done
 
 echo "=== 面板/核心 apk 到位情况"
