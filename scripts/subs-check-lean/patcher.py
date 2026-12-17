@@ -210,6 +210,24 @@ def main() -> None:
         'time.Local = time.FixedZone',
     )
 
+    # 10. 保存前清洗 hysteria 带宽单位："11 Mbps" -> "11"。
+    #     NormalizeBandwidth 定义在精简版自带的 bandwidth.go（随 v2ray.go 一起拷进 save 包）。
+    #     放在 SaveConfig 入口（history 序列化之前），使 all.yaml / base64.txt / history /
+    #     gist 四处出口在源头就是纯数字；不依赖目标设备上的 awk/base64 等外部命令。
+    patch_once(
+        src / "save/save.go",
+        '''func SaveConfig(results []check.Result) {
+	// 0 节点是常见的合理结果(如全部超时或全部被 filter 过滤),''',
+        '''func SaveConfig(results []check.Result) {
+	// 精简版补丁：保存前统一规范化 hysteria/hysteria2 带宽单位（"11 Mbps" -> "11"）。
+	// 让 all.yaml / base64.txt / history / gist 四个出口在源头就是纯数字，
+	// 避免 PassWall 等下游把带单位的值写进 sing-box 的 up_mbps 导致校验失败。
+	NormalizeBandwidth(results)
+
+	// 0 节点是常见的合理结果(如全部超时或全部被 filter 过滤),''',
+        'NormalizeBandwidth(results)',
+    )
+
     print("all patches applied")
 
 
