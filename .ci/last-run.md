@@ -4,17 +4,17 @@
 | --- | --- |
 | job 结论 | success |
 | 触发 | workflow_dispatch / main |
-| 提交 | 8b20a94b |
-| 时间(UTC) | 2026-12-17T07:30:28Z |
+| 提交 | 3e6d3a46 |
+| 时间(UTC) | 2026-12-17T11:26:06Z |
 
 ## 磁盘
 ```
-Filesystem            Size  Used Avail Use% Mounted on
-/dev/mapper/cow-root  145G   47G   98G  33% /
-/dev/mapper/cow-root  145G   47G   98G  33% /
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       145G   47G   98G  33% /
+/dev/root       145G   47G   98G  33% /
 
 20G	/tmp/pw/build_dir
-2.5G	/tmp/pw/staging_dir
+2.6G	/tmp/pw/staging_dir
 319M	/tmp/pw/bin
 3.2G	/tmp/pw/dl
 ```
@@ -27,12 +27,12 @@ proxy-bundle-ssr-plus 缺料: shadowsocksr-libev-ssr-check shadowsocksr-libev-ss
 ## 整合包结果
 ```
 total 199M
--rw-r--r-- 1 runner runner 27M Dec 17 07:30 proxy-bundle-homeproxy-1.0.0-r1.apk
--rw-r--r-- 1 runner runner 19M Dec 17 07:16 proxy-bundle-nikki-1.0.0-r1.apk
--rw-r--r-- 1 runner runner 30M Dec 17 07:15 proxy-bundle-openclash-1.0.0-r1.apk
--rw-r--r-- 1 runner runner 54M Dec 17 07:06 proxy-bundle-passwall-1.0.0-r1.apk
--rw-r--r-- 1 runner runner 53M Dec 17 07:13 proxy-bundle-passwall2-1.0.0-r1.apk
--rw-r--r-- 1 runner runner 19M Dec 17 07:28 proxy-bundle-ssr-plus-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 27M Dec 17 11:25 proxy-bundle-homeproxy-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 19M Dec 17 11:16 proxy-bundle-nikki-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 30M Dec 17 11:15 proxy-bundle-openclash-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 54M Dec 17 11:06 proxy-bundle-passwall-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 53M Dec 17 11:13 proxy-bundle-passwall2-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 19M Dec 17 11:23 proxy-bundle-ssr-plus-1.0.0-r1.apk
 ```
 
 ## log-bundle-homeproxy.txt 尾部 30 行
@@ -56,16 +56,16 @@ sh /tmp/pw/merge-bundle.sh "/tmp/pw/build_dir/target-aarch64_cortex-a53_musl/pro
 合并 4 个包到整合包根目录
   + luci-app-homeproxy (35 个文件 ← luci-app-homeproxy/ipkg-all/luci-app-homeproxy)
   + luci-i18n-homeproxy-zh-cn (3 个文件 ← luci-app-homeproxy/ipkg-all/luci-i18n-homeproxy-zh-cn)
-  + sing-box (9 个文件 ← sing-box-full/sing-box-1.14.9/ipkg-aarch64_cortex-a53/sing-box)
-  + libcronet (2 个文件 ← libcronet-154.0.8037.49~467414d8/ipkg-aarch64_cortex-a53/libcronet)
-合并完成，包根文件数：40
+  + sing-box (4 个文件 ← sing-box-full/sing-box-1.14.9/.pkgdir/sing-box)
+  + libcronet (1 个文件 ← libcronet-154.0.8037.49~467414d8/.pkgdir/libcronet)
+合并完成，包根文件数：39
 touch /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-homeproxy-1.0.0/.pkgdir/proxy-bundle-homeproxy.installed
 mkdir -p /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp
 SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-homeproxy-1.0.0/.pkgdir/proxy-bundle-homeproxy/. /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/'
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-homeproxy_installed
 echo "proxy-bundle-homeproxy" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-homeproxy.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-homeproxy'
-time: package/proxy-bundle-homeproxy/compile#8.06#0.64#8.68
+time: package/proxy-bundle-homeproxy/compile#6.80#0.95#8.21
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -90,8 +90,8 @@ sh /tmp/pw/merge-bundle.sh "/tmp/pw/build_dir/target-aarch64_cortex-a53_musl/pro
 合并 4 个包到整合包根目录
   + luci-app-nikki (11 个文件 ← luci-app-nikki/ipkg-all/luci-app-nikki)
   + luci-i18n-nikki-zh-cn (3 个文件 ← luci-app-nikki/ipkg-all/luci-i18n-nikki-zh-cn)
-  + nikki (19 个文件 ← nikki-2026.12.12/ipkg-aarch64_cortex-a53/nikki)
-  + mihomo (3 个文件 ← mihomo-1.19.35/ipkg-aarch64_cortex-a53/mihomo)
+  + nikki (16 个文件 ← nikki-2026.12.12/.pkgdir/nikki)
+  + mihomo (1 个文件 ← mihomo-1.19.35/.pkgdir/mihomo)
 合并完成，包根文件数：29
 touch /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-nikki-1.0.0/.pkgdir/proxy-bundle-nikki.installed
 mkdir -p /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp
@@ -99,7 +99,7 @@ SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-a
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-nikki_installed
 echo "proxy-bundle-nikki" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-nikki.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-nikki'
-time: package/proxy-bundle-nikki/compile#1.44#0.52#1.94
+time: package/proxy-bundle-nikki/compile#1.22#0.74#2.14
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -124,8 +124,8 @@ install -d -m0755 /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-
 sh /tmp/pw/merge-bundle.sh "/tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-openclash-1.0.0/.pkgdir/proxy-bundle-openclash" "/tmp/pw/build_dir/target-aarch64_cortex-a53_musl" luci-app-openclash mihomo geoview
 合并 3 个包到整合包根目录
   + luci-app-openclash (222 个文件 ← luci-app-openclash/ipkg-all/luci-app-openclash)
-  + mihomo (3 个文件 ← mihomo-1.19.35/ipkg-aarch64_cortex-a53/mihomo)
-  + geoview (2 个文件 ← geoview-0.2.9/ipkg-aarch64_cortex-a53/geoview)
+  + mihomo (1 个文件 ← mihomo-1.19.35/.pkgdir/mihomo)
+  + geoview (1 个文件 ← geoview-0.2.9/.pkgdir/geoview)
 合并完成，包根文件数：223
 touch /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-openclash-1.0.0/.pkgdir/proxy-bundle-openclash.installed
 mkdir -p /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp
@@ -133,7 +133,7 @@ SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-a
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-openclash_installed
 echo "proxy-bundle-openclash" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-openclash.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-openclash'
-time: package/proxy-bundle-openclash/compile#5.18#0.89#6.07
+time: package/proxy-bundle-openclash/compile#4.10#1.27#5.74
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -143,31 +143,31 @@ sh /tmp/pw/merge-bundle.sh "/tmp/pw/build_dir/target-aarch64_cortex-a53_musl/pro
 合并 19 个包到整合包根目录
   + luci-app-passwall (130 个文件 ← luci-app-passwall/ipkg-all/luci-app-passwall)
   + luci-i18n-passwall-zh-cn (3 个文件 ← luci-app-passwall/ipkg-all/luci-i18n-passwall-zh-cn)
-  + xray-core (8 个文件 ← Xray-core-26.11.9/ipkg-aarch64_cortex-a53/xray-core)
-  + sing-box (9 个文件 ← sing-box-full/sing-box-1.14.9/ipkg-aarch64_cortex-a53/sing-box)
-  + libcronet (2 个文件 ← libcronet-154.0.8037.49~467414d8/ipkg-aarch64_cortex-a53/libcronet)
-  + chinadns-ng (2 个文件 ← chinadns-ng-2025.08.09/ipkg-aarch64_cortex-a53/chinadns-ng)
-  + dns2socks (2 个文件 ← dns2socks-2.1/ipkg-aarch64_cortex-a53/dns2socks)
-  + microsocks (7 个文件 ← microsocks-1.0.5/ipkg-aarch64_cortex-a53/microsocks)
-  + simple-obfs-client (2 个文件 ← simple-obfs-0.0.5/ipkg-aarch64_cortex-a53/simple-obfs-client)
-  + ipt2socks (2 个文件 ← ipt2socks-1.1.4/ipkg-aarch64_cortex-a53/ipt2socks)
-  + haproxy (6 个文件 ← haproxy-ssl/haproxy-3.4.9/ipkg-aarch64_cortex-a53/haproxy)
-  + smartdns (11 个文件 ← smartdns-Release48.5/ipkg-aarch64_cortex-a53/smartdns)
-  + v2ray-plugin (2 个文件 ← v2ray-plugin-5.49.0/ipkg-aarch64_cortex-a53/v2ray-plugin)
+  + xray-core (4 个文件 ← Xray-core-26.11.9/.pkgdir/xray-core)
+  + sing-box (4 个文件 ← sing-box-full/sing-box-1.14.9/.pkgdir/sing-box)
+  + libcronet (1 个文件 ← libcronet-154.0.8037.49~467414d8/.pkgdir/libcronet)
+  + chinadns-ng (1 个文件 ← chinadns-ng-2025.08.09/.pkgdir/chinadns-ng)
+  + dns2socks (1 个文件 ← dns2socks-2.1/.pkgdir/dns2socks)
+  + microsocks (3 个文件 ← microsocks-1.0.5/.pkgdir/microsocks)
+  + simple-obfs-client (1 个文件 ← simple-obfs-0.0.5/.pkgdir/simple-obfs-client)
+  + ipt2socks (1 个文件 ← ipt2socks-1.1.4/.pkgdir/ipt2socks)
+  + haproxy (3 个文件 ← haproxy-ssl/haproxy-3.4.9/.pkgdir/haproxy)
+  + smartdns (8 个文件 ← smartdns-Release48.5/.pkgdir/smartdns)
+  + v2ray-plugin (1 个文件 ← v2ray-plugin-5.49.0/.pkgdir/v2ray-plugin)
   + v2ray-geoip (2 个文件 ← v2ray-geodata/ipkg-all/v2ray-geoip)
   + v2ray-geosite (2 个文件 ← v2ray-geodata/ipkg-all/v2ray-geosite)
-  + geoview (2 个文件 ← geoview-0.2.9/ipkg-aarch64_cortex-a53/geoview)
-  + dns2tcp (2 个文件 ← dns2tcp-1.1.2/ipkg-aarch64_cortex-a53/dns2tcp)
-  + tcping (2 个文件 ← tcping-2020.07.04~db910183/ipkg-aarch64_cortex-a53/tcping)
-  + lyaml (6 个文件 ← lyaml-6.2.7/ipkg-aarch64_cortex-a53/lyaml)
-合并完成，包根文件数：169
+  + geoview (1 个文件 ← geoview-0.2.9/.pkgdir/geoview)
+  + dns2tcp (1 个文件 ← dns2tcp-1.1.2/.pkgdir/dns2tcp)
+  + tcping (1 个文件 ← tcping-2020.07.04~db910183/.pkgdir/tcping)
+  + lyaml (5 个文件 ← lyaml-6.2.7/.pkgdir/lyaml)
+合并完成，包根文件数：167
 touch /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-passwall-1.0.0/.pkgdir/proxy-bundle-passwall.installed
 mkdir -p /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp
 SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-passwall-1.0.0/.pkgdir/proxy-bundle-passwall/. /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/'
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-passwall_installed
 echo "proxy-bundle-passwall" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-passwall.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-passwall'
-time: package/proxy-bundle-passwall/compile#25.23#2.39#27.57
+time: package/proxy-bundle-passwall/compile#21.38#3.71#26.23
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -178,30 +178,30 @@ sh /tmp/pw/merge-bundle.sh "/tmp/pw/build_dir/target-aarch64_cortex-a53_musl/pro
 合并 18 个包到整合包根目录
   + luci-app-passwall2 (110 个文件 ← luci-app-passwall2/ipkg-all/luci-app-passwall2)
   + luci-i18n-passwall2-zh-cn (3 个文件 ← luci-app-passwall2/ipkg-all/luci-i18n-passwall2-zh-cn)
-  + xray-core (8 个文件 ← Xray-core-26.11.9/ipkg-aarch64_cortex-a53/xray-core)
-  + sing-box (9 个文件 ← sing-box-full/sing-box-1.14.9/ipkg-aarch64_cortex-a53/sing-box)
-  + libcronet (2 个文件 ← libcronet-154.0.8037.49~467414d8/ipkg-aarch64_cortex-a53/libcronet)
-  + chinadns-ng (2 个文件 ← chinadns-ng-2025.08.09/ipkg-aarch64_cortex-a53/chinadns-ng)
-  + dns2socks (2 个文件 ← dns2socks-2.1/ipkg-aarch64_cortex-a53/dns2socks)
-  + microsocks (7 个文件 ← microsocks-1.0.5/ipkg-aarch64_cortex-a53/microsocks)
-  + simple-obfs-client (2 个文件 ← simple-obfs-0.0.5/ipkg-aarch64_cortex-a53/simple-obfs-client)
-  + ipt2socks (2 个文件 ← ipt2socks-1.1.4/ipkg-aarch64_cortex-a53/ipt2socks)
-  + haproxy (6 个文件 ← haproxy-ssl/haproxy-3.4.9/ipkg-aarch64_cortex-a53/haproxy)
-  + v2ray-plugin (2 个文件 ← v2ray-plugin-5.49.0/ipkg-aarch64_cortex-a53/v2ray-plugin)
+  + xray-core (4 个文件 ← Xray-core-26.11.9/.pkgdir/xray-core)
+  + sing-box (4 个文件 ← sing-box-full/sing-box-1.14.9/.pkgdir/sing-box)
+  + libcronet (1 个文件 ← libcronet-154.0.8037.49~467414d8/.pkgdir/libcronet)
+  + chinadns-ng (1 个文件 ← chinadns-ng-2025.08.09/.pkgdir/chinadns-ng)
+  + dns2socks (1 个文件 ← dns2socks-2.1/.pkgdir/dns2socks)
+  + microsocks (3 个文件 ← microsocks-1.0.5/.pkgdir/microsocks)
+  + simple-obfs-client (1 个文件 ← simple-obfs-0.0.5/.pkgdir/simple-obfs-client)
+  + ipt2socks (1 个文件 ← ipt2socks-1.1.4/.pkgdir/ipt2socks)
+  + haproxy (3 个文件 ← haproxy-ssl/haproxy-3.4.9/.pkgdir/haproxy)
+  + v2ray-plugin (1 个文件 ← v2ray-plugin-5.49.0/.pkgdir/v2ray-plugin)
   + v2ray-geoip (2 个文件 ← v2ray-geodata/ipkg-all/v2ray-geoip)
   + v2ray-geosite (2 个文件 ← v2ray-geodata/ipkg-all/v2ray-geosite)
-  + geoview (2 个文件 ← geoview-0.2.9/ipkg-aarch64_cortex-a53/geoview)
-  + dns2tcp (2 个文件 ← dns2tcp-1.1.2/ipkg-aarch64_cortex-a53/dns2tcp)
-  + tcping (2 个文件 ← tcping-2020.07.04~db910183/ipkg-aarch64_cortex-a53/tcping)
-  + lyaml (6 个文件 ← lyaml-6.2.7/ipkg-aarch64_cortex-a53/lyaml)
-合并完成，包根文件数：141
+  + geoview (1 个文件 ← geoview-0.2.9/.pkgdir/geoview)
+  + dns2tcp (1 个文件 ← dns2tcp-1.1.2/.pkgdir/dns2tcp)
+  + tcping (1 个文件 ← tcping-2020.07.04~db910183/.pkgdir/tcping)
+  + lyaml (5 个文件 ← lyaml-6.2.7/.pkgdir/lyaml)
+合并完成，包根文件数：139
 touch /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-passwall2-1.0.0/.pkgdir/proxy-bundle-passwall2.installed
 mkdir -p /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp
 SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-passwall2-1.0.0/.pkgdir/proxy-bundle-passwall2/. /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/'
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-passwall2_installed
 echo "proxy-bundle-passwall2" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-passwall2.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-passwall2'
-time: package/proxy-bundle-passwall2/compile#24.79#2.15#26.91
+time: package/proxy-bundle-passwall2/compile#21.14#3.49#25.68
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -211,31 +211,31 @@ sh /tmp/pw/merge-bundle.sh "/tmp/pw/build_dir/target-aarch64_cortex-a53_musl/pro
 合并 18 个包到整合包根目录
   + luci-app-ssr-plus (81 个文件 ← luci-app-ssr-plus/ipkg-all/luci-app-ssr-plus)
   + luci-i18n-ssr-plus-zh-cn (3 个文件 ← luci-app-ssr-plus/ipkg-all/luci-i18n-ssr-plus-zh-cn)
-  + xray-core (8 个文件 ← Xray-core-26.11.9/ipkg-aarch64_cortex-a53/xray-core)
+  + xray-core (4 个文件 ← Xray-core-26.11.9/.pkgdir/xray-core)
   - shadowsocksr-libev-ssr-check 没有编译产物，跳过
   - shadowsocksr-libev-ssr-local 没有编译产物，跳过
   - shadowsocksr-libev-ssr-nat 没有编译产物，跳过
   - shadowsocksr-libev-ssr-redir 没有编译产物，跳过
   - shadowsocksr-libev-ssr-server 没有编译产物，跳过
-  + chinadns-ng (2 个文件 ← chinadns-ng-2025.08.09/ipkg-aarch64_cortex-a53/chinadns-ng)
-  + dns2socks (2 个文件 ← dns2socks-2.1/ipkg-aarch64_cortex-a53/dns2socks)
-  + microsocks (7 个文件 ← microsocks-1.0.5/ipkg-aarch64_cortex-a53/microsocks)
-  + simple-obfs-client (2 个文件 ← simple-obfs-0.0.5/ipkg-aarch64_cortex-a53/simple-obfs-client)
-  + ipt2socks (2 个文件 ← ipt2socks-1.1.4/ipkg-aarch64_cortex-a53/ipt2socks)
+  + chinadns-ng (1 个文件 ← chinadns-ng-2025.08.09/.pkgdir/chinadns-ng)
+  + dns2socks (1 个文件 ← dns2socks-2.1/.pkgdir/dns2socks)
+  + microsocks (3 个文件 ← microsocks-1.0.5/.pkgdir/microsocks)
+  + simple-obfs-client (1 个文件 ← simple-obfs-0.0.5/.pkgdir/simple-obfs-client)
+  + ipt2socks (1 个文件 ← ipt2socks-1.1.4/.pkgdir/ipt2socks)
   + v2ray-geoip (2 个文件 ← v2ray-geodata/ipkg-all/v2ray-geoip)
-  + geoview (2 个文件 ← geoview-0.2.9/ipkg-aarch64_cortex-a53/geoview)
-  + dns2tcp (2 个文件 ← dns2tcp-1.1.2/ipkg-aarch64_cortex-a53/dns2tcp)
-  + tcping (2 个文件 ← tcping-2020.07.04~db910183/ipkg-aarch64_cortex-a53/tcping)
-  + lyaml (6 个文件 ← lyaml-6.2.7/ipkg-aarch64_cortex-a53/lyaml)
+  + geoview (1 个文件 ← geoview-0.2.9/.pkgdir/geoview)
+  + dns2tcp (1 个文件 ← dns2tcp-1.1.2/.pkgdir/dns2tcp)
+  + tcping (1 个文件 ← tcping-2020.07.04~db910183/.pkgdir/tcping)
+  + lyaml (5 个文件 ← lyaml-6.2.7/.pkgdir/lyaml)
 bundle: 缺以下包，本 apk 不含它们: shadowsocksr-libev-ssr-check shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-nat shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server
-合并完成，包根文件数：101
+合并完成，包根文件数：100
 touch /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-ssr-plus-1.0.0/.pkgdir/proxy-bundle-ssr-plus.installed
 mkdir -p /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp
 SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-aarch64_cortex-a53_musl/proxy-bundle-ssr-plus-1.0.0/.pkgdir/proxy-bundle-ssr-plus/. /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/'
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-ssr-plus_installed
 echo "proxy-bundle-ssr-plus" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-ssr-plus.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-ssr-plus'
-time: package/proxy-bundle-ssr-plus/compile#14.92#1.79#16.65
+time: package/proxy-bundle-ssr-plus/compile#12.79#2.86#15.95
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -323,14 +323,14 @@ make[2]: Entering directory '/tmp/pw/scripts/config'
 make[2]: 'conf' is up to date.
 make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[1] package/feeds/packages/haproxy/compile
- make[2] -C package/libs/ncurses host-compile
  make[2] -C package/utils/lua host-compile
+ make[2] -C package/libs/ncurses host-compile
  make[2] -C package/system/apk host-compile
  make[2] -C package/libs/toolchain compile
  make[2] -C feeds/packages/lang/lua/lua5.4 compile
  make[2] -C package/libs/libtool compile
- make[2] -C package/libs/zlib compile
  make[2] -C package/libs/openssl compile
+ make[2] -C package/libs/zlib compile
  make[2] -C package/libs/ncurses compile
  make[2] -C package/libs/pcre2 compile
  make[2] -C package/libs/readline compile
@@ -383,13 +383,13 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/system/ubus compile
  make[2] -C package/system/uci compile
  make[2] -C feeds/packages/libs/gnutls compile
+ make[2] -C feeds/packages/net/cgi-io compile
  make[2] -C package/utils/ucode compile
  make[2] -C package/network/utils/iwinfo compile
- make[2] -C feeds/packages/net/cgi-io compile
  make[2] -C feeds/packages/net/curl compile
  make[2] -C feeds/luci/contrib/package/lucihttp compile
- make[2] -C package/system/rpcd compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-html compile
+ make[2] -C package/system/rpcd compile
  make[2] -C feeds/luci/libs/rpcd-mod-luci compile
  make[2] -C feeds/luci/modules/luci-base compile
  make[2] -C feeds/packages/net/https-dns-proxy compile
@@ -516,8 +516,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/network/utils/fullconenat-nft compile
  make[2] -C package/network/utils/nftables compile
  make[2] -C package/network/utils/iptables compile
- make[2] -C package/network/config/firewall4 compile
  make[2] -C package/network/utils/iproute2 compile
+ make[2] -C package/network/config/firewall4 compile
  make[2] -C feeds/small/nikki compile
 ```
 
@@ -652,8 +652,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/system/procd compile
  make[2] -C package/system/hardware-support compile
  make[2] -C package/kernel/linux compile
- make[2] -C package/network/utils/fullconenat-nft compile
  make[2] -C package/network/utils/nftables compile
+ make[2] -C package/network/utils/fullconenat-nft compile
  make[2] -C feeds/packages/net/sing-box compile
  make[2] -C package/network/config/firewall4 compile
  make[2] -C feeds/luci/applications/luci-app-homeproxy compile
@@ -680,8 +680,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/system/ubox compile
  make[2] -C feeds/luci/libs/rpcd-mod-luci compile
  make[2] -C package/system/fstools compile
- make[2] -C feeds/luci/modules/luci-base compile
  make[2] -C package/system/procd compile
+ make[2] -C feeds/luci/modules/luci-base compile
  make[2] -C package/system/hardware-support compile
  make[2] -C package/kernel/linux compile
  make[2] -C package/network/utils/fullconenat-nft compile
@@ -695,20 +695,20 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
 
 ## log-luci-app-openclash.txt 尾部 30 行
 ```
+ make[2] -C package/libs/elfutils compile
+ make[2] -C package/utils/ucode compile
  make[2] -C package/network/utils/iwinfo compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-html compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-lua compile
- make[2] -C package/libs/readline compile
+ make[2] -C feeds/packages/utils/bash compile
  make[2] -C feeds/packages/libs/gnutls compile
+ make[2] -C feeds/packages/lang/ruby host-compile
  make[2] -C package/libs/udebug compile
- make[2] -C package/utils/mtd-utils compile
  make[2] -C package/libs/libbpf compile
  make[2] -C feeds/luci/contrib/package/lucihttp compile
  make[2] -C package/system/rpcd compile
  make[2] -C feeds/luci/libs/luci-lib-base compile
- make[2] -C feeds/packages/utils/bash compile
  make[2] -C feeds/packages/net/curl compile
- make[2] -C feeds/packages/lang/ruby host-compile
  make[2] -C package/system/ubox compile
  make[2] -C feeds/luci/libs/rpcd-mod-luci compile
  make[2] -C package/system/fstools compile
@@ -729,13 +729,13 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
 
 ## log-luci-app-passwall.txt 尾部 30 行
 ```
+ make[2] -C package/libs/readline compile
+ make[2] -C feeds/packages/net/simple-obfs compile
  make[2] -C feeds/packages/lang/golang/golang1.27 host-compile
  make[2] -C feeds/packages/net/smartdns compile
  make[2] -C feeds/luci/contrib/package/lucihttp compile
  make[2] -C package/system/rpcd compile
- make[2] -C feeds/luci/contrib/package/ucode-mod-html compile
  make[2] -C feeds/luci/libs/luci-lib-base compile
- make[2] -C feeds/luci/contrib/package/ucode-mod-lua compile
  make[2] -C feeds/packages/utils/coreutils compile
  make[2] -C package/system/ubox compile
  make[2] -C package/utils/mtd-utils compile
@@ -774,15 +774,15 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/utils/ucode compile
  make[2] -C package/network/utils/iwinfo compile
  make[2] -C feeds/packages/net/cgi-io compile
+ make[2] -C feeds/luci/contrib/package/ucode-mod-lua compile
  make[2] -C feeds/packages/net/curl compile
  make[2] -C package/libs/udebug compile
  make[2] -C feeds/luci/contrib/package/lucihttp compile
  make[2] -C package/system/rpcd compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-html compile
- make[2] -C feeds/luci/libs/luci-lib-base compile
- make[2] -C feeds/luci/contrib/package/ucode-mod-lua compile
  make[2] -C package/system/ubox compile
  make[2] -C feeds/luci/libs/rpcd-mod-luci compile
+ make[2] -C feeds/luci/libs/luci-lib-base compile
  make[2] -C package/system/fstools compile
  make[2] -C feeds/luci/modules/luci-base compile
  make[2] -C package/system/procd compile
