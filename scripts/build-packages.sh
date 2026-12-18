@@ -47,7 +47,7 @@ chmod +x /tmp/pw/merge-bundle.sh
 PANEL_DIRS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-ssr-plus luci-app-homeproxy"
 I18N="luci-i18n-passwall-zh-cn luci-i18n-passwall2-zh-cn luci-i18n-nikki-zh-cn luci-i18n-ssr-plus-zh-cn luci-i18n-homeproxy-zh-cn"
 CORES="xray-core sing-box mihomo nikki"
-KMODS="kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy"
+KMODS="${KMODS_OVERRIDE:-kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy}"
 BUNDLES="passwall passwall2 openclash nikki ssr-plus homeproxy"
 declare -A BPK
 
@@ -90,7 +90,7 @@ find_tgt() {
 echo "=== 生成六个整合包元包"
 TMPL="$GITHUB_WORKSPACE/scripts/bundle.Makefile.template"
 [ -f "$TMPL" ] || { echo "::error::找不到 $TMPL"; exit 1; }
-# 系统级依赖：an758x/ZWRT 用全家桶；RTL9617C 线经 SYS_DEPS_OVERRIDE 传精简版。
+# 系统级依赖：an758x/ZWRT 用全家桶；RTL9617C / G100S 线经 SYS_DEPS_OVERRIDE 传裁剪版。
 SYS_DEPS="${SYS_DEPS_OVERRIDE:-+luci-base +kmod-tun +kmod-nft-tproxy +kmod-nft-socket +kmod-inet-diag +ip-full +dnsmasq-full +curl +ca-bundle +bash +jshn +jsonfilter +cgi-io +unzip +flock +resolveip +lua +libuci-lua +luci-compat +luci-lib-jsonc +luasocket +luci-lib-nixio +coreutils +coreutils-base64 +coreutils-nohup +coreutils-timeout +usign +yq +sqlite3-cli +ucode-mod-digest +ucode-mod-math +ucode-mod-uloop +ruby +ruby-yaml}"
 gen() {
   local name="$1" title="$2" pkgs="$3" d="package/proxy-bundle-$1" extra m
