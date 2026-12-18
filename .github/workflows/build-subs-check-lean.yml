@@ -1,121 +1,40 @@
 name: Build lean subs-check for optical modem
 
-# subs-check 精简版线（beck-8/subs-check，独立 Go 静态二进制，非 LuCI 面板包）。
-# - 上游: beck-8/subs-check（master），精简补丁在本仓库 scripts/subs-check-lean/
-# - 每 6 小时巡检上游 HEAD：变化才编，指纹相同跳过；上游不可达回退本线快照续编
-# - Release 附上游源码快照，防作者删库后无法续编
-# - 矩阵出 arm64 / amd64 两个架构，分别发 subs-check-lean-<arch>
-
 on:
   workflow_dispatch:
     inputs:
       subs_check_ref:
-        description: beck-8/subs-check 的分支 / 标签 / 提交（默认 master）
+        description: beck-8/subs-check 的分支 / 标签 / 提交（默认 master，自动下载最新源码后打精简补丁）
         required: false
         default: master
-  schedule:
-    - cron: '55 */6 * * *'
+      arch:
+        description: 目标架构（arm64 适合光猫；amd64 适合 x86 软路由 / PC）
+        type: choice
+        required: false
+        default: arm64
+        options:
+          - arm64
+          - amd64
   push:
     paths:
       - '.github/workflows/build-subs-check-lean.yml'
       - 'scripts/subs-check-lean/**'
-      - 'scripts/proxy-source-check.sh'
 
 permissions:
   contents: write
 
 concurrency:
-  group: subs-check-lean-${{ matrix.arch || 'arm64' }}
+  group: subs-check-lean-${{ github.event.inputs.arch || 'arm64' }}
   cancel-in-progress: false
 
-env:
-  REPO: ${{ github.repository }}
-  UPSTREAM_URL: https://github.com/beck-8/subs-check.git
-  UPSTREAM_BRANCH: ${{ inputs.subs_check_ref || 'master' }}
-  FW_TAG_PREFIX: subs-check-lean-
-  SRC_ASSET: subs-check-src.tar.gz
-  BASE_KEY: subs_check_sha
-  PLUGIN_FEEDS: ''
-
 jobs:
-  check-upstream:
-    runs-on: ubuntu-24.04
-    outputs:
-      state: ${{ steps.check.outputs.state }}
-      should_build: ${{ steps.check.outputs.should_build }}
-      upstream_sha: ${{ steps.check.outputs.upstream_sha }}
-      upstream_short_sha: ${{ steps.check.outputs.upstream_short_sha }}
-      source_mode: ${{ steps.check.outputs.source_mode }}
-      fp: ${{ steps.check.outputs.fp }}
-      body_lines: ${{ steps.check.outputs.body_lines }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Probe upstream HEAD (fingerprint)
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-        run: bash scripts/proxy-source-check.sh
-
-  prepare-source:
-    needs: check-upstream
-    if: ${{ needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Prepare upstream source snapshot
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_MODE: ${{ needs.check-upstream.outputs.source_mode }}
-          UPSTREAM_URL: ${{ env.UPSTREAM_URL }}
-          SUBS_CHECK_REF: ${{ env.UPSTREAM_BRANCH }}
-          SRC_ASSET: ${{ env.SRC_ASSET }}
-          FW_TAG_PREFIX: ${{ env.FW_TAG_PREFIX }}
-        run: |
-          set -euo pipefail
-          if [ "$SOURCE_MODE" = "upstream" ]
-          then
-            rm -rf /tmp/mirror-src
-            git init -q /tmp/mirror-src
-            git -C /tmp/mirror-src remote add origin "$UPSTREAM_URL"
-            if git -C /tmp/mirror-src fetch -q --depth=1 origin "$SUBS_CHECK_REF" 2>/dev/null; then
-              git -C /tmp/mirror-src checkout -q FETCH_HEAD
-            else
-              SHA="$(git ls-remote "$UPSTREAM_URL" | awk '{print $1}' | grep -i "^${SUBS_CHECK_REF}" | head -1 || true)"
-              [ -n "$SHA" ] || { echo "::error::上游找不到 ref: $SUBS_CHECK_REF"; exit 1; }
-              git -C /tmp/mirror-src fetch -q --depth=1 origin "$SHA"
-              git -C /tmp/mirror-src checkout -q FETCH_HEAD
-            fi
-            tar -czf "$SRC_ASSET" -C /tmp mirror-src
-            echo "upstream snapshot: $(git -C /tmp/mirror-src rev-parse --short HEAD)"
-          else
-            LAST_TAG=$(gh api "repos/$REPO/releases?per_page=100" --jq '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) ] | sort_by(.created_at) | reverse | .[0].tag_name // ""' 2>/dev/null)
-            echo "upstream unavailable; reuse source from $LAST_TAG"
-            gh release download "$LAST_TAG" --repo "$REPO" --pattern "$SRC_ASSET" --dir . --clobber
-          fi
-          test -s "$SRC_ASSET"
-          ls -lh "$SRC_ASSET"
-          rm -rf /tmp/mirror-src
-      - uses: actions/upload-artifact@v4
-        with:
-          name: source-snapshot-subs-check
-          path: subs-check-src.tar.gz
-          if-no-files-found: error
-
   build:
-    needs: [check-upstream, prepare-source]
-    if: ${{ needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true' }}
-    strategy:
-      matrix:
-        arch: [arm64, amd64]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      ARCH: ${{ matrix.arch }}
-      SUBS_CHECK_REF: ${{ env.UPSTREAM_BRANCH }}
-      SRC: /tmp/subs-check-src
-      DIST: ${{ github.workspace }}/dist
+      SUBS_CHECK_REF: ${{ inputs.subs_check_ref || 'master' }}
+      ARCH: ${{ inputs.arch || 'arm64' }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -126,98 +45,30 @@ jobs:
           go-version: '1.25.x'
           cache: false
 
-      - name: Download source snapshot artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: source-snapshot-subs-check
-          path: source-dl
-
-      - name: Extract source snapshot to /tmp/subs-check-src
-        env:
-          SRC_ASSET: ${{ env.SRC_ASSET }}
-        run: |
-          set -euo pipefail
-          tar -xzf "source-dl/$SRC_ASSET" -C /tmp
-          mv /tmp/mirror-src /tmp/subs-check-src
-          rm -rf source-dl
-          [ -d /tmp/subs-check-src/.git ] || { echo "::error::源码快照里没有 .git"; exit 1; }
-
-      - name: Build lean subs-check (patch, test, cross compile)
+      - name: Build lean subs-check (download latest upstream, patch, test, cross compile)
         run: bash scripts/subs-check-lean/build.sh
 
-      - name: Upload artifact
+      - name: Upload tarball (workflow artifact)
         uses: actions/upload-artifact@v4
         with:
-          name: subs-check-lean-${{ matrix.arch }}
-          path: dist/
+          name: subs-check-lean-${{ env.ARCH }}
+          path: dist/subs-check-lean-${{ env.ARCH }}.tar.gz*
           if-no-files-found: error
-          retention-days: 14
 
-  release:
-    needs: [check-upstream, build]
-    if: always() && needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true'
-    strategy:
-      matrix:
-        arch: [arm64, amd64]
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: subs-check-lean-${{ matrix.arch }}
-          path: build-dl
-
-      - name: Attach source snapshot to release
-        uses: actions/download-artifact@v4
-        with:
-          name: source-snapshot-subs-check
-          path: final-release
-
-      - name: Collect release assets
+      - name: Publish to GitHub Release
         env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          set -euo pipefail
-          mkdir -p final-release
-          cp build-dl/subs-check-lean-${ARCH}.tar.gz final-release/
-          cp build-dl/subs-check-lean-${ARCH}.tar.gz.sha256 final-release/
-          [ -f build-dl/release-notes.md ] && cp build-dl/release-notes.md /tmp/release-notes.md || true
-          ls -lh final-release/
-
-      - name: Publish release with source
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          ARCH: ${{ matrix.arch }}
-          SRC_ASSET: ${{ env.SRC_ASSET }}
-          BODY_LINES: ${{ needs.check-upstream.outputs.body_lines }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           TAG="subs-check-lean-${ARCH}"
-          NOTES=/tmp/notes.md
-          {
-            if [ -f /tmp/release-notes.md ]; then cat /tmp/release-notes.md; fi
-            echo
-            printf '%s\n' "$BODY_LINES"
-          } > "$NOTES"
-
-          FILES=()
-          for f in final-release/*; do [ -s "$f" ] && FILES+=("$f"); done
-          [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有可发布的产物"; exit 1; }
-          echo "发布 ${#FILES[@]} 个产物到 $TAG"
-
-          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GH_REPO"
-            gh release edit "$TAG" --notes-file "$NOTES" --repo "$GH_REPO"
+          FILES=("dist/subs-check-lean-${ARCH}.tar.gz" "dist/subs-check-lean-${ARCH}.tar.gz.sha256")
+          TITLE="subs-check 精简版（${ARCH}，光猫专用）"
+          # 不加 --latest，避免抢走固件/代理面板 release 的 latest 指针
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file dist/release-notes.md
           else
-            gh release create "$TAG" "${FILES[@]}" --repo "$GH_REPO" --title "subs-check 精简版（${ARCH}，光猫专用）" --notes-file "$NOTES"
+            gh release create "$TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file dist/release-notes.md
           fi
-
-          # 清理遗留非本线资产；保留 tarball、.sha256、源码快照
-          gh api --paginate "repos/$GH_REPO/releases/tags/$TAG" \
-            --jq '.assets[]? | select((.name | test("subs-check-lean-.*\\.tar\\.gz$|\\.sha256$|^subs-check-src\\.tar\\.gz$")) | not) | .id' 2>/dev/null \
-          | while read -r aid; do
-              [ -n "$aid" ] && gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid" >/dev/null 2>&1 || true
-            done
-          echo "release 清理完成，当前资产："
-          gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[].name' 2>/dev/null
+          echo "=== Release 资产："
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
