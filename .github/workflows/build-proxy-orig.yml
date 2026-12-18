@@ -46,7 +46,7 @@ env:
   FW_TAG_PREFIX: proxy-orig-an758x-
   SRC_ASSET: an758x-orig-src.tar.gz
   BASE_KEY: ponwrt_sha
-  PLUGIN_FEEDS: 'passwall|https://github.com/Openwrt-Passwall/openwrt-passwall.git|main;passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git|main;passwall-pkgs|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git|main;openclash|https://github.com/vernesong/OpenClash.git|master;nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|main;ssrplus|https://github.com/maxlicheng/luci-app-ssr-plus.git|master'
+  PLUGIN_FEEDS: 'passwall|https://github.com/Openwrt-Passwall/openwrt-passwall.git|main;passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git|main;passwallpkgs|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git|main;openclash|https://github.com/vernesong/OpenClash.git|master;nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|main;ssrplus|https://github.com/maxlicheng/luci-app-ssr-plus.git|master'
 
 jobs:
   check-upstream:
@@ -202,7 +202,7 @@ jobs:
           for line in \
             "src-git passwall https://github.com/Openwrt-Passwall/openwrt-passwall.git^main" \
             "src-git passwall2 https://github.com/Openwrt-Passwall/openwrt-passwall2.git^main" \
-            "src-git passwall-pkgs https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git^main" \
+            "src-git passwallpkgs https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git^main" \
             "src-git openclash https://github.com/vernesong/OpenClash.git^master" \
             "src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git^main" \
             "src-git ssrplus https://github.com/maxlicheng/luci-app-ssr-plus.git^master"; do
