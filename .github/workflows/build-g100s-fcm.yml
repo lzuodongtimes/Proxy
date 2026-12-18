@@ -3,10 +3,12 @@ name: Build G100S FCM 6 proxy LuCI packages
 # G100S FCM 镜像线（destan19/zwrt-g100s-fcm，ZX279133 / MT7993）代理面板包编译。
 # - 源码: destan19/zwrt-g100s-fcm（zwrt-fcm-25.12 分支：Heroicus ZWRT-G100S 纯净基线 + FanchmWrt patch，
 #   ImmortalWrt 25.12.1 / Linux 7.3.7，与本仓库 g100s-fcm 固件同源）
+# - 每 6 小时巡检上游 HEAD：同 SHA 跳过，不同才编；上游不可达回退本线快照续编
+# - Release 附上游源码浅克隆快照，防作者删库后无法续编
 # - feeds 与固件一致：immortalwrt/packages + fxfall/luci + openwrt routing/telephony + fanchmwrt，
 #   另加 kenzok8/small 拉六个面板与核心
 # - 固件自带 kmod-npu-tun（替代 kmod-tun），本线 KMODS/SYS_DEPS 相应去掉 tun
-# - 只编六个面板及依赖，流程与 build-g100s.yml 一致；不签名（设备上 apk add --allow-untrusted）
+# - 只编六个面板及依赖；不签名（设备上 apk add --allow-untrusted）
 
 on:
   workflow_dispatch:
@@ -16,7 +18,7 @@ on:
         required: false
         default: zwrt-fcm-25.12
   schedule:
-    - cron: '30 21 * * 0'
+    - cron: '50 */6 * * *'
   push:
     paths:
       - '.github/workflows/build-g100s-fcm.yml'
@@ -29,15 +31,177 @@ concurrency:
   group: proxy-pkgs-g100s-fcm
   cancel-in-progress: false
 
+env:
+  REPO: ${{ github.repository }}
+  UPSTREAM_URL: https://github.com/destan19/zwrt-g100s-fcm.git
+  UPSTREAM_BRANCH: ${{ inputs.fcm_ref || 'zwrt-fcm-25.12' }}
+  FW_TARGET: g100s-fcm
+  FW_TAG_PREFIX: proxy-apks-g100s-fcm-
+  SRC_ASSET: g100s-fcm-src.tar.gz
+
 jobs:
+  check-upstream:
+    runs-on: ubuntu-24.04
+    outputs:
+      state: ${{ steps.check.outputs.state }}
+      should_build: ${{ steps.check.outputs.should_build }}
+      upstream_sha: ${{ steps.check.outputs.upstream_sha }}
+      upstream_short_sha: ${{ steps.check.outputs.upstream_short_sha }}
+      build_date: ${{ steps.check.outputs.build_date }}
+      source_mode: ${{ steps.check.outputs.source_mode }}
+    steps:
+      - name: Probe upstream; fall back to last proxy release source
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FW_TAG_PREFIX: ${{ env.FW_TAG_PREFIX }}
+        run: |
+          set -euo pipefail
+          fetch_head() {
+            local u="$1" b="$2" v=""
+            for _ in 1 2 3
+            do
+              v=$(git ls-remote "$u" "refs/heads/$b" 2>/dev/null | awk '{print $1}' || true)
+              if [ ${#v} -eq 40 ] && [ -z "$(printf %s "$v" | tr -d '0-9a-f')" ]
+              then
+                printf %s "$v"; return 0
+              fi
+              sleep 5
+            done
+            return 1
+          }
+
+          list_line_releases() {
+            gh api "repos/$REPO/releases?per_page=100" --jq '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) ] | sort_by(.created_at) | reverse | .[0] // empty' 2>/dev/null
+          }
+
+          SOURCE_MODE=upstream
+          if SRC_SHA=$(fetch_head "$UPSTREAM_URL" "$UPSTREAM_BRANCH")
+          then
+            echo "Latest destan19/zwrt-g100s-fcm $UPSTREAM_BRANCH HEAD: $SRC_SHA"
+          else
+            echo "::warning::上游不可达（含删库/网络中断），改用本线最后一份源码快照"
+            SOURCE_MODE=mirror
+            SRC_SHA=""
+            REL_READ_FAILED=0
+            if ! LINE_REL=$(list_line_releases)
+            then
+              REL_READ_FAILED=1; LINE_REL=""
+            fi
+            if [ "$REL_READ_FAILED" = "0" ] && [ -n "$LINE_REL" ]
+            then
+              LAST_BODY=$(printf '%s' "$LINE_REL" | jq -r '.body // ""')
+              SRC_SHA=$(printf '%s' "$LAST_BODY" | grep -oE 'fcm_sha:[[:space:]]*[0-9a-f]{40}' | head -n1 | awk '{print $2}' || true)
+            fi
+            if [ ${#SRC_SHA:-0} -ne 40 ]
+            then
+              echo "上游不可达且没有可用源码快照，冻结本轮，保留最后产物。"
+              echo "state=frozen" >> "$GITHUB_OUTPUT"
+              echo "should_build=false" >> "$GITHUB_OUTPUT"
+              echo "source_mode=none" >> "$GITHUB_OUTPUT"
+              echo "upstream_sha=" >> "$GITHUB_OUTPUT"
+              echo "upstream_short_sha=" >> "$GITHUB_OUTPUT"
+              echo "build_date=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Last FCM proxy release SHA (fallback): $SRC_SHA"
+          fi
+
+          SHORT_SHA="${SRC_SHA:0:8}"
+          BUILD_DATE="$(date -u +%Y.%m.%d)"
+          echo "state=active" >> "$GITHUB_OUTPUT"
+          echo "source_mode=$SOURCE_MODE" >> "$GITHUB_OUTPUT"
+          echo "upstream_sha=$SRC_SHA" >> "$GITHUB_OUTPUT"
+          echo "upstream_short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+          echo "build_date=$BUILD_DATE" >> "$GITHUB_OUTPUT"
+
+          LAST_BUILT=""
+          REL_READ_FAILED=0
+          if ! LINE_REL=$(list_line_releases)
+          then
+            REL_READ_FAILED=1; LINE_REL=""
+          fi
+          if [ "$REL_READ_FAILED" = "0" ] && [ -n "$LINE_REL" ]
+          then
+            LAST_BODY=$(printf '%s' "$LINE_REL" | jq -r '.body // ""')
+            LAST_BUILT=$(printf '%s' "$LAST_BODY" | grep -oE 'fcm_sha:[[:space:]]*[0-9a-f]{40}' | head -n1 | awk '{print $2}' || true)
+          fi
+          echo "Last FCM proxy build from: ${LAST_BUILT:-none}"
+
+          if [ "${{ github.event_name }}" != "schedule" ]
+          then
+            SHOULD_BUILD="true"
+          elif [ "$REL_READ_FAILED" = "1" ]
+          then
+            echo "::warning::读取历史 Release 失败，本轮定时运行保守跳过，等待下次巡检。"
+            SHOULD_BUILD="false"
+          elif [ -z "$LAST_BUILT" ]
+          then
+            SHOULD_BUILD="true"
+          elif [ "$SRC_SHA" = "$LAST_BUILT" ]
+          then
+            SHOULD_BUILD="false"
+          else
+            SHOULD_BUILD="true"
+          fi
+          echo "should_build=$SHOULD_BUILD" >> "$GITHUB_OUTPUT"
+
+          if [ "$SHOULD_BUILD" != "true" ]
+          then
+            echo "该源码版本已编过代理包，跳过本轮编译。"
+            exit 0
+          fi
+
+  prepare-source:
+    needs: check-upstream
+    if: ${{ needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Prepare source snapshot (from upstream or last proxy release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_MODE: ${{ needs.check-upstream.outputs.source_mode }}
+          UPSTREAM_URL: ${{ env.UPSTREAM_URL }}
+          UPSTREAM_BRANCH: ${{ env.UPSTREAM_BRANCH }}
+          SRC_ASSET: ${{ env.SRC_ASSET }}
+          FW_TAG_PREFIX: ${{ env.FW_TAG_PREFIX }}
+        run: |
+          set -euo pipefail
+          if [ "$SOURCE_MODE" = "upstream" ]
+          then
+            rm -rf /tmp/mirror-src
+            git clone --depth 1 -b "$UPSTREAM_BRANCH" "$UPSTREAM_URL" /tmp/mirror-src || {
+              echo "::warning::分支 $UPSTREAM_BRANCH 克隆失败，回退默认分支"
+              rm -rf /tmp/mirror-src
+              git clone --depth 1 "$UPSTREAM_URL" /tmp/mirror-src
+            }
+            SNAP_SHA=$(git -C /tmp/mirror-src rev-parse HEAD)
+            # 保留 .git 浅克隆：VERSION_CODE / git describe 可能依赖它
+            tar -czf "$SRC_ASSET" -C /tmp mirror-src
+            echo "upstream snapshot: $SNAP_SHA"
+          else
+            LAST_TAG=$(gh api "repos/$REPO/releases?per_page=100" --jq '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) ] | sort_by(.created_at) | reverse | .[0].tag_name // ""' 2>/dev/null)
+            echo "upstream unavailable; reuse source from $LAST_TAG"
+            gh release download "$LAST_TAG" --repo "$REPO" --pattern "$SRC_ASSET" --dir . --clobber
+          fi
+          test -s "$SRC_ASSET"
+          ls -lh "$SRC_ASSET"
+          rm -rf /tmp/mirror-src
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-snapshot-fcm
+          path: g100s-fcm-src.tar.gz
+          if-no-files-found: error
+
   build:
+    needs: [check-upstream, prepare-source]
+    if: ${{ needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 420
+    outputs:
+      kv: ${{ steps.resolve.outputs.kv }}
     env:
-      FW_TARGET: g100s-fcm
       SOC: zx279133
-      SRC_REPO: destan19/zwrt-g100s-fcm
-      SRC_REF: ${{ inputs.fcm_ref || 'zwrt-fcm-25.12' }}
       TZ: Asia/Shanghai
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -83,18 +247,23 @@ jobs:
           go-version: '1.24.6'
           cache: false
 
-      - name: Clone FCM source to /tmp/pw
+      - name: Download source snapshot artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: source-snapshot-fcm
+          path: source-dl
+
+      - name: Extract source snapshot to /tmp/pw
+        env:
+          SRC_ASSET: ${{ env.SRC_ASSET }}
         run: |
           set -euo pipefail
-          rm -rf /tmp/pw
-          git clone --depth 1 -b "$SRC_REF" "https://github.com/$SRC_REPO.git" /tmp/pw || {
-            echo "::warning::分支 $SRC_REF 克隆失败（上游可能改名），回退克隆默认分支"
-            rm -rf /tmp/pw
-            git clone --depth 1 "https://github.com/$SRC_REPO.git" /tmp/pw
-          }
-          cd /tmp/pw
-          echo "源码提交: $(git rev-parse --short HEAD)（分支 $(git rev-parse --abbrev-ref HEAD)）"
-          [ -f feeds.conf.default ] || { echo "::error::源仓库没有 feeds.conf.default"; exit 1; }
+          tar -xzf "source-dl/$SRC_ASSET" -C /tmp
+          mv /tmp/mirror-src /tmp/pw
+          rm -rf source-dl
+          git -C /tmp/pw tag -f v0.0.0-build 2>/dev/null || true
+          echo "source rev: $(git -C /tmp/pw describe --tags --always 2>/dev/null || echo unknown)"
+          [ -f /tmp/pw/feeds.conf.default ] || { echo "::error::源码快照里没有 feeds.conf.default"; exit 1; }
 
       - name: Harden libffi InstallDev (fix python3 ffi.h missing)
         run: |
@@ -119,7 +288,7 @@ jobs:
           else:
               repl = "\tsh -c 'cp -fpR \"$(PKG_BUILD_DIR)\"/*/fficonfig.h \"$(1)/usr/include/\" 2>/dev/null || true'\n"
               lines[hit-1:hit+2] = [repl]
-              open(p, "w", encoding="utf-8").write("" .join(lines))
+              open(p, "w", encoding="utf-8").write("".join(lines))
               print("已把硬编码拷贝改成容错 glob:", p)
           PY
           echo "--- libffi 加固检查完成"
@@ -127,8 +296,6 @@ jobs:
       - name: Configure feeds (FCM baseline + small)
         run: |
           cd /tmp/pw
-          # 与 FCM 固件同源基线：immortalwrt/packages + fxfall/luci + openwrt routing/telephony
-          # + fanchmwrt，保证 luci-base 等库版本和设备固件一致；small 提供六个面板与核心。
           cat > feeds.conf.default <<'FEEDS'
           src-git packages https://github.com/immortalwrt/packages.git^3f37537ae8f410bd300852330a0e540d71c70a95
           src-git luci https://github.com/fxfall/luci.git^9745614624d7ca974c73aab7c042bf1449f58098
@@ -148,23 +315,18 @@ jobs:
       - name: Prepare base config (FCM g100s-17n3 single profile)
         run: |
           cd /tmp/pw
-          # FCM 无现成 defconfig：按上游标准三行目标符号选机型，再叠加 apk / 签名 / Go 引导 / 中文。
           TARGET_SYM="CONFIG_TARGET_zte_zx279133_DEVICE_zte_g100s-17n3"
           printf 'CONFIG_TARGET_zte=y\nCONFIG_TARGET_zte_zx279133=y\n%s=y\n' "$TARGET_SYM" > .config
-          # 强制 apk 体系
           sed -i 's|^# *CONFIG_USE_APK is not set|CONFIG_USE_APK=y|' .config
           grep -q '^CONFIG_USE_APK=y' .config || echo 'CONFIG_USE_APK=y' >> .config
           for k in CONFIG_SIGN_EACH_PACKAGE CONFIG_SIGNED_PACKAGES; do
             sed -i "s|^# *${k} is not set|${k}=y|" .config
             grep -q "^${k}=y" .config || echo "${k}=y" >> .config
           done
-          # Go 外部引导根（mihomo/xray/sing-box 等 Go 包需要）
           go_root=$(go env GOROOT)
           test -x "$go_root/bin/go"
           echo "CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT=\"$go_root\"" >> .config
-          # 中文语言
           grep -q '^CONFIG_LUCI_LANG_zh_Hans=y' .config || echo 'CONFIG_LUCI_LANG_zh_Hans=y' >> .config
-          # 固定签名密钥（装包仍用 --allow-untrusted，设备上无需装公钥）
           [ -f "$GITHUB_WORKSPACE/keys/private-key.pem" ] && cp "$GITHUB_WORKSPACE/keys/private-key.pem" /tmp/pw/
           [ -f "$GITHUB_WORKSPACE/keys/public-key.pem" ] && cp "$GITHUB_WORKSPACE/keys/public-key.pem" /tmp/pw/
           make defconfig
@@ -197,6 +359,7 @@ jobs:
           df -h /
 
       - name: Resolve kernel version
+        id: resolve
         run: |
           cd /tmp/pw
           KV=""
@@ -223,6 +386,7 @@ jobs:
           fi
           case "$KV" in ''|*[!0-9A-Za-z._-]*) echo "::error::内核版本解析失败 KV='$KV'"; exit 1;; esac
           echo "KV=$KV" >> "$GITHUB_ENV"
+          echo "kv=$KV" >> "$GITHUB_OUTPUT"
           echo "解析到内核版本: $KV"
 
       - name: Build proxy packages (6 bundles)
@@ -245,23 +409,53 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Publish to GitHub Release
+  release:
+    needs: [check-upstream, build]
+    if: always() && needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+
+      - name: Collect bundle apks
+        run: |
+          mkdir -p final-release
+          for f in all-artifacts/proxy-apks-g100s-fcm/bundle/*; do
+            [ -f "$f" ] || continue
+            cp "$f" "final-release/$(basename "$f")"
+          done
+          [ -f all-artifacts/proxy-apks-g100s-fcm/failed.txt ] && cp all-artifacts/proxy-apks-g100s-fcm/failed.txt /tmp/failed.txt || true
+          echo "整合包数量: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)"
+
+      - name: Attach source snapshot to release
+        uses: actions/download-artifact@v4
+        with:
+          name: source-snapshot-fcm
+          path: final-release
+
+      - name: Publish release with source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          FW_TARGET: ${{ env.FW_TARGET }}
+          SRC_ASSET: ${{ env.SRC_ASSET }}
+          KV: ${{ needs.build.outputs.kv }}
         run: |
           set -euo pipefail
-          TAG="proxy-apks-${FW_TARGET}-${KV}"
-          [ -n "${KV}" ] || { echo "::error::KV 为空"; exit 1; }
-          case "$TAG" in *[!0-9A-Za-z._-]*|*-) echo "::error::非法 tag '$TAG'"; exit 1;; esac
+          TAG="${FW_TAG_PREFIX}${KV}"
           NOTES=/tmp/notes.md
-          BUNDLE_DIR=/tmp/out/proxy-apks/bundle
-          {
+          { 
             echo "G100S FCM 代理面板整合包（apk / aarch64_cortex-a53 / 内核 ${KV}）"
-            echo "源码: destan19/zwrt-g100s-fcm @ ${SRC_REF}（ImmortalWrt 25.12.1 / Linux 7.3.7 / zte-zx279133）。"
+            echo "源码: destan19/zwrt-g100s-fcm @ ${{ needs.check-upstream.outputs.upstream_short_sha }}（ImmortalWrt 25.12.1 / Linux 7.3.7 / zte-zx279133）。"
             echo "适配: FCM G100S-17N3（ZX279133 / MT7993，Heroicus 纯净基线 + FanchmWrt patch）。"
-            echo "整合包: $(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)（只放整合包，不提供散包）"
-            echo "固件自带 kmod-npu-tun（替代 kmod-tun），本线未编/未依赖 kmod-tun；其余内核模块由设备固件源提供。"
+            echo "整合包: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)（只放整合包，不提供散包）"
+            echo "源码快照: $SRC_ASSET（上游浅克隆，防删库续编）。"
+            echo "固件自带 kmod-npu-tun（替代 kmod-tun）；其余内核模块由设备固件源提供。"
+            echo
+            echo "fcm_sha: ${{ needs.check-upstream.outputs.upstream_sha }}"
+            echo "source_mode: ${{ needs.check-upstream.outputs.source_mode }}"
             echo
             echo "手动安装（先传到设备 /tmp，不签名，用 --allow-untrusted）："
             echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
@@ -272,9 +466,9 @@ jobs:
           } > "$NOTES"
 
           FILES=()
-          for f in "$BUNDLE_DIR"/*.apk; do [ -s "$f" ] && FILES+=("$f"); done
-          [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有整合包可发布"; exit 1; }
-          echo "发布 ${#FILES[@]} 个整合包到 $TAG"
+          for f in final-release/*; do [ -s "$f" ] && FILES+=("$f"); done
+          [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有可发布的产物"; exit 1; }
+          echo "发布 ${#FILES[@]} 个产物到 $TAG"
 
           if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GH_REPO"
@@ -282,9 +476,9 @@ jobs:
           else
             gh release create "$TAG" "${FILES[@]}" --title "代理面板 G100S FCM / 内核 ${KV}" --notes-file "$NOTES" --latest --repo "$GH_REPO"
           fi
-          # 只保留 6 个整合包
+          # 只保留整合包与源码快照，清理其余遗留资产
           gh api --paginate "repos/$GH_REPO/releases/tags/$TAG" \
-            --jq '.assets[]? | select(.name | startswith("proxy-bundle-") | not) | .id' 2>/dev/null \
+            --jq '.assets[]? | select((.name | startswith("proxy-bundle-")) | not and (.name | endswith("-src.tar.gz") | not)) | .id' 2>/dev/null \
           | while read -r aid; do
               [ -n "$aid" ] && gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid" >/dev/null 2>&1 || true
             done
