@@ -1,10 +1,11 @@
-name: Build proxy LuCI packages for RTL9617C
+name: Build RTL9617C 6 proxy LuCI packages
 
-# 为 RTL9617C 固件编译 6 个代理面板整合包。
-# 源码克隆 lyq1996/rtl9617c-openwrt @ refactor（固件同源），feeds 在线更新，基准 config 内联。
-# 整个 workflow 不引用任何「固件 Action 仓库」名称——它们改名/删除都不影响本编译。
-# 架构 aarch64_cortex-a53、内核 6.18、apk 体系，与 an758x 一致，但固件源不同，故独立 release。
-# 不签名：装包一律 apk add --allow-untrusted /tmp/proxy-bundle-*.apk。
+# RTL9617C 线（lyq1996/rtl9617c-openwrt，refactor 分支）代理面板包编译。
+# - 基座: lyq1996/rtl9617c-openwrt（ImmortalWrt 25.12 基线 / rtl9617c）
+# - 插件 feed: kenzok8/small（六个面板与核心）
+# - 每 6 小时巡检「基座 HEAD + small HEAD」组合指纹：任一变化才编，指纹相同跳过
+# - Release 附基座树 + small 源码快照，防作者删库后无法续编
+# - 只编六个面板及依赖；不签名（设备上 apk add --allow-untrusted）
 
 on:
   workflow_dispatch:
@@ -14,10 +15,12 @@ on:
         required: false
         default: refactor
   schedule:
-    - cron: '0 21 * * 0'
+    - cron: '35 */6 * * *'
   push:
     paths:
       - '.github/workflows/build-rtl9617c.yml'
+      - 'scripts/build-packages-rtl9617c.sh'
+      - 'scripts/proxy-source-check.sh'
 
 permissions:
   contents: write
@@ -26,15 +29,88 @@ concurrency:
   group: proxy-pkgs-rtl9617c
   cancel-in-progress: false
 
+env:
+  REPO: ${{ github.repository }}
+  UPSTREAM_URL: https://github.com/lyq1996/rtl9617c-openwrt.git
+  UPSTREAM_BRANCH: ${{ inputs.rtl_ref || 'refactor' }}
+  FW_TARGET: rtl9617c
+  FW_TAG_PREFIX: proxy-apks-rtl9617c-
+  SRC_ASSET: rtl9617c-src.tar.gz
+  BASE_KEY: rtl_sha
+  PLUGIN_FEEDS: 'small|https://github.com/kenzok8/small.git|'
+
 jobs:
+  check-upstream:
+    runs-on: ubuntu-24.04
+    outputs:
+      state: ${{ steps.check.outputs.state }}
+      should_build: ${{ steps.check.outputs.should_build }}
+      upstream_sha: ${{ steps.check.outputs.upstream_sha }}
+      upstream_short_sha: ${{ steps.check.outputs.upstream_short_sha }}
+      source_mode: ${{ steps.check.outputs.source_mode }}
+      fp: ${{ steps.check.outputs.fp }}
+      body_lines: ${{ steps.check.outputs.body_lines }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Probe base + plugin feeds (combined fingerprint)
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: bash scripts/proxy-source-check.sh
+
+  prepare-source:
+    needs: check-upstream
+    if: ${{ needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Prepare source snapshot (base tree + small feed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_MODE: ${{ needs.check-upstream.outputs.source_mode }}
+          UPSTREAM_URL: ${{ env.UPSTREAM_URL }}
+          UPSTREAM_BRANCH: ${{ env.UPSTREAM_BRANCH }}
+          SMALL_URL: https://github.com/kenzok8/small.git
+          SRC_ASSET: ${{ env.SRC_ASSET }}
+          FW_TAG_PREFIX: ${{ env.FW_TAG_PREFIX }}
+        run: |
+          set -euo pipefail
+          if [ "$SOURCE_MODE" = "upstream" ]
+          then
+            rm -rf /tmp/mirror-src /tmp/mirror-feeds
+            git clone --depth 1 -b "$UPSTREAM_BRANCH" "$UPSTREAM_URL" /tmp/mirror-src || {
+              echo "::warning::分支 $UPSTREAM_BRANCH 克隆失败，回退默认分支"
+              rm -rf /tmp/mirror-src
+              git clone --depth 1 "$UPSTREAM_URL" /tmp/mirror-src
+            }
+            git clone --depth 1 "$SMALL_URL" /tmp/mirror-feeds/small
+            tar -czf "$SRC_ASSET" -C /tmp mirror-src mirror-feeds
+            echo "upstream snapshot: $(git -C /tmp/mirror-src rev-parse --short HEAD)"
+          else
+            LAST_TAG=$(gh api "repos/$REPO/releases?per_page=100" --jq '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) ] | sort_by(.created_at) | reverse | .[0].tag_name // ""' 2>/dev/null)
+            echo "upstream unavailable; reuse source from $LAST_TAG"
+            gh release download "$LAST_TAG" --repo "$REPO" --pattern "$SRC_ASSET" --dir . --clobber
+          fi
+          test -s "$SRC_ASSET"
+          ls -lh "$SRC_ASSET"
+          rm -rf /tmp/mirror-src /tmp/mirror-feeds
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-snapshot-rtl9617c
+          path: rtl9617c-src.tar.gz
+          if-no-files-found: error
+
   build:
+    needs: [check-upstream, prepare-source]
+    if: ${{ needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 420
+    outputs:
+      kv: ${{ steps.resolve.outputs.kv }}
     env:
-      FW_TARGET: rtl9617c
       SOC: rtl9617c
-      SRC_REPO: lyq1996/rtl9617c-openwrt
-      SRC_REF: ${{ inputs.rtl_ref || 'refactor' }}
       TZ: Asia/Shanghai
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -59,69 +135,44 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # 某些 runner 镜像自带 packages.microsoft.com，偶发 403 会让 apt update 整体失败。
-          # 先禁用该源，再带重试更新，避免构建卡在装依赖这步。
           for f in /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; do
             [ -f "$f" ] && sudo mv "$f" "$f.disabled" || true
           done
           sudo apt-get update -o Acquire::Retries=3 || sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y --no-install-recommends asciidoc autoconf automake autopoint \
-            binutils bison build-essential bzip2 ccache clang cmake cpio curl \
-            device-tree-compiler flex gawk gettext git g++-multilib gcc-multilib gperf \
-            help2man intltool libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev \
-            libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev libtool \
-            libyaml-dev lld llvm ninja-build p7zip-full patch pkgconf python3 \
-            python3-docutils python3-pip python3-ply python3-pyelftools qemu-utils re2c \
-            rsync scons squashfs-tools subversion swig texinfo uglifyjs unzip wget xmlto \
-            xxd zlib1g-dev zstd zip
+            binutils bison build-essential bzip2 ccache clang cmake cpio curl device-tree-compiler \
+            file flex gawk gettext git gnutls-dev gperf help2man intltool kmod libelf-dev \
+            libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev \
+            libpython3-dev libreadline-dev libssl-dev libtool libyaml-dev libz-dev lld llvm \
+            mkisofs ninja-build openssl patch pkgconf python3 python3-nacl python3-pip python3-ply \
+            python3-docutils python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion \
+            swig texinfo uglifyjs upx-ucl unzip wget xmlto xxd xz-utils zlib1g-dev zstd
           sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
 
-      - name: 克隆 rtl9617c 源码到 /tmp/pw
+      - name: Download source snapshot artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: source-snapshot-rtl9617c
+          path: source-dl
+
+      - name: Extract source snapshot to /tmp/pw
+        env:
+          SRC_ASSET: ${{ env.SRC_ASSET }}
         run: |
           set -euo pipefail
-          rm -rf /tmp/pw
-          git clone --depth 1 -b "$SRC_REF" "https://github.com/$SRC_REPO.git" /tmp/pw
-          cd /tmp/pw
-          echo "源码提交: $(git rev-parse --short HEAD)"
-          [ -f feeds.conf.default ] || { echo "::error::源仓库没有 feeds.conf.default"; exit 1; }
+          tar -xzf "source-dl/$SRC_ASSET" -C /tmp
+          mv /tmp/mirror-src /tmp/pw
+          rm -rf source-dl
+          git -C /tmp/pw tag -f v0.0.0-build 2>/dev/null || true
+          echo "source rev: $(git -C /tmp/pw describe --tags --always 2>/dev/null || echo unknown)"
+          [ -f /tmp/pw/feeds.conf.default ] || { echo "::error::源码快照里没有 feeds.conf.default"; exit 1; }
 
       - name: Harden libffi InstallDev (fix python3 ffi.h missing)
+        run: bash "$GITHUB_WORKSPACE/scripts/fix-libffi.sh"
+
+      - name: Configure feeds (immortalwrt baseline + small)
         run: |
           cd /tmp/pw
-          python3 - <<'PY'
-          import os
-          # 上游源码结构会变化: libffi Makefile 可能源码自带, 也可能改由 feed 提供。
-          # 逐个探测常见路径, 命中才加固; 都不存在则跳过, 加固步骤绝不中断构建。
-          candidates = [
-              "package/libs/libffi/Makefile",
-              "feeds/packages/libs/libffi/Makefile",
-              "package/feeds/packages/libffi/Makefile",
-          ]
-          p = next((f for f in candidates if os.path.isfile(f)), None)
-          if p is None:
-              print("未找到 libffi Makefile, 可能已改由 feed 提供, 跳过加固")
-              raise SystemExit(0)
-          lines = open(p, encoding="utf-8", errors="replace").read().splitlines(True)
-          hit = next((i for i, l in enumerate(lines) if "GNU_TARGET_NAME)*/fficonfig.h" in l), None)
-          if hit is None:
-              print("libffi InstallDev 无硬编码 fficonfig.h 拷贝行, 跳过加固:", p)
-          elif hit == 0 or "$(CP)" not in lines[hit-1]:
-              print("libffi InstallDev 结构与预期不同, 跳过加固以免破坏:", p)
-          else:
-              repl = "\tsh -c 'cp -fpR \"$(PKG_BUILD_DIR)\"/*/fficonfig.h \"$(1)/usr/include/\" 2>/dev/null || true'\n"
-              lines[hit-1:hit+2] = [repl]
-              open(p, "w", encoding="utf-8").write("".join(lines))
-              print("已把硬编码的 $(GNU_TARGET_NAME)* 拷贝改成容错 glob:", p)
-          PY
-          echo "--- libffi 加固检查完成"
-      - name: 配置 feeds（精简 + immortalwrt 基础 feed）
-        run: |
-          cd /tmp/pw
-          # 源仓库默认 feeds 会触发 kconfig 循环依赖（video 的 qt5/qt6、rtl9617c 的 fttr/qos-v2、
-          # small 的 homeproxy<->sing-box），实测 make tools/install 直接 Error 2。
-          # 只保留编译 6 面板真正需要的基础 feed：packages + luci（用 immortalwrt 版，与 an758x 成功线
-          # 一致，homeproxy 依赖写法不与 small 的 sing-box 成环）+ small（面板与核心二进制）。
-          # kmod 依赖由设备固件源提供，rtl9617c/video/telephony/toys feed 不需要，全部去掉。
           cat > feeds.conf.default <<'FEEDS'
           src-git packages https://github.com/immortalwrt/packages.git
           src-git luci https://github.com/immortalwrt/luci.git
@@ -135,12 +186,9 @@ jobs:
             find package/feeds -maxdepth 2 -type d -name "$p" 2>/dev/null | head -1 || echo "  MISSING $p"
           done
 
-      - name: 准备基础 config（签名密钥）
+      - name: Prepare base config (inline target profile)
         run: |
           cd /tmp/pw
-          # 基准 config 内联在本 workflow，不依赖任何外部固件仓库——
-          # 固件 Action 仓库改名/删除都不影响编译。只保留 target 关键项，
-          # 其余包组合由 build-packages-rtl9617c.sh 重新裁剪决定。
           cat > .config <<'RTL_CONFIG'
           CONFIG_TARGET_rtl9617c=y
           CONFIG_TARGET_rtl9617c_generic=y
@@ -148,20 +196,14 @@ jobs:
           CONFIG_TARGET_PER_DEVICE_ROOTFS=y
           CONFIG_LUCI_LANG_zh_Hans=y
           RTL_CONFIG
-          # 强制 apk 体系
           sed -i 's|^# *CONFIG_USE_APK is not set|CONFIG_USE_APK=y|' .config
           grep -q '^CONFIG_USE_APK=y' .config || echo 'CONFIG_USE_APK=y' >> .config
-          # apk 构建流程需要一对密钥（BUILD_KEY_APK_SEC/PUB）。用 Proxy 仓库现成的固定密钥，
-          # 保证构建标准可靠；但装包时用 --allow-untrusted，设备上无需装公钥。
           for k in CONFIG_SIGN_EACH_PACKAGE CONFIG_SIGNED_PACKAGES; do
             sed -i "s|^# *${k} is not set|${k}=y|" .config
             grep -q "^${k}=y" .config || echo "${k}=y" >> .config
           done
           [ -f "$GITHUB_WORKSPACE/keys/private-key.pem" ] && cp "$GITHUB_WORKSPACE/keys/private-key.pem" /tmp/pw/
           [ -f "$GITHUB_WORKSPACE/keys/public-key.pem" ] && cp "$GITHUB_WORKSPACE/keys/public-key.pem" /tmp/pw/
-          # 关键：用最小 config 必须跑 defconfig 补全成完整 .config。
-          # 否则 make tools/install 发现 config 未初始化会回退到 menuconfig，
-          # CI 无终端直接 "Error opening terminal: unknown" 失败（实测踩坑）。
           make defconfig
           echo "=== config 关键项（defconfig 后）==="
           grep -E 'CONFIG_(TARGET_ARCH_PACKAGES|TARGET_BOARD|USE_APK|SIGN_EACH_PACKAGE|SIGNED_PACKAGES)' .config
@@ -175,9 +217,6 @@ jobs:
       - name: Build kernel (kmods must match the device kernel)
         run: |
           cd /tmp/pw
-          # 关键：luci-app-passwall 等依赖 kmod-nft-* / gpio-button-hotplug 内核模块，
-          # 必须先编出内核与其头文件，否则编面板时 kmod 一律 failed to build。
-          # 与 an758x 成功线保持一致。
           if make -j"$(nproc)" target/linux/compile > /tmp/log-kernel.txt 2>&1; then
             echo "内核编译成功"
           else
@@ -194,6 +233,7 @@ jobs:
           df -h /
 
       - name: Resolve kernel version
+        id: resolve
         run: |
           cd /tmp/pw
           KV=""
@@ -220,6 +260,7 @@ jobs:
           fi
           case "$KV" in ''|*[!0-9A-Za-z._-]*) echo "::error::内核版本解析失败 KV='$KV'"; exit 1;; esac
           echo "KV=$KV" >> "$GITHUB_ENV"
+          echo "kv=$KV" >> "$GITHUB_OUTPUT"
           echo "解析到内核版本: $KV"
 
       - name: Build proxy packages (6 bundles)
@@ -242,23 +283,52 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Publish to GitHub Release
+  release:
+    needs: [check-upstream, build]
+    if: always() && needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+
+      - name: Collect bundle apks
+        run: |
+          mkdir -p final-release
+          for f in all-artifacts/proxy-apks-rtl9617c/bundle/*; do
+            [ -f "$f" ] || continue
+            cp "$f" "final-release/$(basename "$f")"
+          done
+          [ -f all-artifacts/proxy-apks-rtl9617c/failed.txt ] && cp all-artifacts/proxy-apks-rtl9617c/failed.txt /tmp/failed.txt || true
+          echo "整合包数量: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)"
+
+      - name: Attach source snapshot to release
+        uses: actions/download-artifact@v4
+        with:
+          name: source-snapshot-rtl9617c
+          path: final-release
+
+      - name: Publish release with source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          FW_TARGET: ${{ env.FW_TARGET }}
+          SRC_ASSET: ${{ env.SRC_ASSET }}
+          KV: ${{ needs.build.outputs.kv }}
+          BODY_LINES: ${{ needs.check-upstream.outputs.body_lines }}
         run: |
           set -euo pipefail
-          TAG="proxy-apks-${FW_TARGET}-${KV}"
-          [ -n "${KV}" ] || { echo "::error::KV 为空"; exit 1; }
-          case "$TAG" in *[!0-9A-Za-z._-]*|*-) echo "::error::非法 tag '$TAG'"; exit 1;; esac
+          TAG="${FW_TAG_PREFIX}${KV}"
           NOTES=/tmp/notes.md
-          BUNDLE_DIR=/tmp/out/proxy-apks/bundle
-          ROOT_DIR=/tmp/out/proxy-apks
           {
             echo "RTL9617C 代理面板整合包（apk / aarch64_cortex-a53 / 内核 ${KV}）"
-            echo "源码: lyq1996/rtl9617c-openwrt @ ${SRC_REF}，与固件同源（在线克隆）。"
-            echo "整合包: $(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)（只放整合包，不提供散包）"
-            echo "架构 aarch64_cortex-a53、apk 体系，与 an758x 通用；本 release 依赖按 RTL9617C 固件校准。"
+            echo "源码: lyq1996/rtl9617c-openwrt @ ${{ needs.check-upstream.outputs.upstream_short_sha }}（ImmortalWrt 25.12 基线 / rtl9617c）；插件 feed: kenzok8/small。"
+            echo "整合包: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)（只放整合包，不提供散包）"
+            echo "源码快照: $SRC_ASSET（基座树 + small 浅克隆，防删库续编）。"
+            echo "内核模块由设备固件源提供。"
+            echo
+            printf '%s\n' "$BODY_LINES"
             echo
             echo "手动安装（先传到设备 /tmp，不签名，用 --allow-untrusted）："
             echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
@@ -269,9 +339,9 @@ jobs:
           } > "$NOTES"
 
           FILES=()
-          for f in "$BUNDLE_DIR"/*.apk; do [ -s "$f" ] && FILES+=("$f"); done
-          [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有整合包可发布"; exit 1; }
-          echo "发布 ${#FILES[@]} 个整合包到 $TAG"
+          for f in final-release/*; do [ -s "$f" ] && FILES+=("$f"); done
+          [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有可发布的产物"; exit 1; }
+          echo "发布 ${#FILES[@]} 个产物到 $TAG"
 
           if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GH_REPO"
@@ -279,9 +349,8 @@ jobs:
           else
             gh release create "$TAG" "${FILES[@]}" --title "代理面板 RTL9617C / 内核 ${KV}" --notes-file "$NOTES" --latest --repo "$GH_REPO"
           fi
-          # 只保留 6 个整合包
           gh api --paginate "repos/$GH_REPO/releases/tags/$TAG" \
-            --jq '.assets[]? | select(.name | startswith("proxy-bundle-") | not) | .id' 2>/dev/null \
+            --jq '.assets[]? | select((.name | startswith("proxy-bundle-")) | not and (.name | endswith("-src.tar.gz") | not)) | .id' 2>/dev/null \
           | while read -r aid; do
               [ -n "$aid" ] && gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid" >/dev/null 2>&1 || true
             done
