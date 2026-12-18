@@ -118,7 +118,7 @@ jobs:
           else:
               repl = "\tsh -c 'cp -fpR \"$(PKG_BUILD_DIR)\"/*/fficonfig.h \"$(1)/usr/include/\" 2>/dev/null || true'\n"
               lines[hit-1:hit+2] = [repl]
-              open(p, "w", encoding="utf-8").write("").join(lines)
+              open(p, "w", encoding="utf-8").write("".join(lines))
               print("已把硬编码拷贝改成容错 glob:", p)
           PY
           echo "--- libffi 加固检查完成"
