@@ -1,2 +1,0 @@
-line1
-line2 with "quoted" and $VAR and {{ x.y }}
