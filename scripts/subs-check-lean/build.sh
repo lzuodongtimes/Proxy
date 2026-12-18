@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 编译 subs-check 精简版（去掉内嵌 Node.js / Sub-Store，自带 base64.txt 导出）
 # 环境变量：
+#   SRC             上游源码目录（若已存在 .git 快照则跳过克隆，防上游删库续编）
 #   SUBS_CHECK_REF  上游 beck-8/subs-check 的分支 / 标签 / 提交，默认 master
 #   ARCH            目标架构 arm64（光猫）或 amd64，默认 arm64
 set -euo pipefail
@@ -20,17 +21,21 @@ case "$ARCH" in
   *) echo "::error::ARCH 只支持 arm64 / amd64，收到: $ARCH"; exit 1 ;;
 esac
 
-echo "=== 1. 拉取最新上游源码 beck-8/subs-check @ ${REF}"
-rm -rf "$SRC"
-git init -q "$SRC"
-git -C "$SRC" remote add origin https://github.com/beck-8/subs-check.git
-if git -C "$SRC" fetch -q --depth=1 origin "$REF" 2>/dev/null; then
-  git -C "$SRC" checkout -q FETCH_HEAD
+echo "=== 1. 准备上游源码 beck-8/subs-check @ ${REF}"
+if [ -d "$SRC/.git" ]; then
+  echo "$SRC 已存在源码快照，跳过克隆"
 else
-  SHA="$(git ls-remote https://github.com/beck-8/subs-check.git | awk '{print $1}' | grep -i "^${REF}" | head -1 || true)"
-  [ -n "$SHA" ] || { echo "::error::上游找不到 ref: $REF"; exit 1; }
-  git -C "$SRC" fetch -q --depth=1 origin "$SHA"
-  git -C "$SRC" checkout -q FETCH_HEAD
+  rm -rf "$SRC"
+  git init -q "$SRC"
+  git -C "$SRC" remote add origin https://github.com/beck-8/subs-check.git
+  if git -C "$SRC" fetch -q --depth=1 origin "$REF" 2>/dev/null; then
+    git -C "$SRC" checkout -q FETCH_HEAD
+  else
+    SHA="$(git ls-remote https://github.com/beck-8/subs-check.git | awk '{print $1}' | grep -i "^${REF}" | head -1 || true)"
+    [ -n "$SHA" ] || { echo "::error::上游找不到 ref: $REF"; exit 1; }
+    git -C "$SRC" fetch -q --depth=1 origin "$SHA"
+    git -C "$SRC" checkout -q FETCH_HEAD
+  fi
 fi
 COMMIT="$(git -C "$SRC" rev-parse --short HEAD)"
 # 浅克隆通常没有 tag，先看 REF 是否就是 tag，否则取上游最新 tag 作为版本号
