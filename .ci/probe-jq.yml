@@ -1,0 +1,6 @@
+line: |
+  gh api --paginate "repos/$GH_REPO/releases/tags/$TAG" \
+    --jq '.assets[]? | select((.name | startswith("proxy-bundle-")) | not and (.name | endswith("-src.tar.gz") | not)) | .id' 2>/dev/null \
+  | while read -r aid; do
+      [ -n "$aid" ] && gh api -X DELETE "x" >/dev/null 2>&1 || true
+    done
