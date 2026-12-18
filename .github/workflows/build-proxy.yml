@@ -1,5 +1,12 @@
 name: Build proxy LuCI packages for airoha-an758x
 
+# Airoha an758x 线（pbs05/ponwrt，an7581 / an7583 通用）代理面板包编译。
+# - 基座: pbs05/ponwrt（an7581/an7583，aarch64_cortex-a53）
+# - 插件 feed: kenzok8/small（六个面板与核心）
+# - 每 6 小时巡检「基座 HEAD + small HEAD」组合指纹：任一变化才编，指纹相同跳过
+# - Release 附基座树 + small 源码快照，防作者删库后无法续编
+# - 只编六个面板整合包；散包/证书/README/索引仅进 workflow artifact，不上 Release
+
 on:
   workflow_dispatch:
     inputs:
@@ -16,11 +23,13 @@ on:
         type: boolean
         required: false
         default: false
+  schedule:
+    - cron: '15 */6 * * *'
   push:
     paths:
       - '.github/workflows/build-proxy.yml'
-  schedule:
-    - cron: '0 20 * * 0'
+      - 'scripts/build-packages.sh'
+      - 'scripts/proxy-source-check.sh'
 
 permissions:
   contents: write
@@ -29,17 +38,97 @@ concurrency:
   group: proxy-pkgs-an758x
   cancel-in-progress: false
 
+env:
+  REPO: ${{ github.repository }}
+  UPSTREAM_URL: https://github.com/pbs05/ponwrt.git
+  UPSTREAM_BRANCH: ${{ inputs.ponwrt_ref || 'master' }}
+  FW_TARGET: an758x
+  FW_TAG_PREFIX: proxy-apks-an758x-
+  SRC_ASSET: an758x-src.tar.gz
+  BASE_KEY: ponwrt_sha
+  PLUGIN_FEEDS: 'small|https://github.com/kenzok8/small.git|'
+
 jobs:
+  check-upstream:
+    runs-on: ubuntu-24.04
+    outputs:
+      state: ${{ steps.check.outputs.state }}
+      should_build: ${{ steps.check.outputs.should_build }}
+      upstream_sha: ${{ steps.check.outputs.upstream_sha }}
+      upstream_short_sha: ${{ steps.check.outputs.upstream_short_sha }}
+      source_mode: ${{ steps.check.outputs.source_mode }}
+      fp: ${{ steps.check.outputs.fp }}
+      body_lines: ${{ steps.check.outputs.body_lines }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Probe base + plugin feeds (combined fingerprint)
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: bash scripts/proxy-source-check.sh
+
+  prepare-source:
+    needs: check-upstream
+    if: ${{ needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Prepare source snapshot (base tree + small feed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_MODE: ${{ needs.check-upstream.outputs.source_mode }}
+          UPSTREAM_URL: ${{ env.UPSTREAM_URL }}
+          PONWRT_REF: ${{ env.UPSTREAM_BRANCH }}
+          SMALL_URL: https://github.com/kenzok8/small.git
+          SRC_ASSET: ${{ env.SRC_ASSET }}
+          FW_TAG_PREFIX: ${{ env.FW_TAG_PREFIX }}
+        run: |
+          set -euo pipefail
+          if [ "$SOURCE_MODE" = "upstream" ]
+          then
+            rm -rf /tmp/mirror-src /tmp/mirror-feeds
+            git init -q /tmp/mirror-src
+            git -C /tmp/mirror-src remote add origin "$UPSTREAM_URL"
+            if git -C /tmp/mirror-src fetch -q --depth=1 origin "$PONWRT_REF"; then
+              echo "直接取到 $PONWRT_REF"
+            else
+              SHA=$(git ls-remote "$UPSTREAM_URL" | awk '{print $1}' | grep -i "^${PONWRT_REF}" | head -1)
+              [ -n "$SHA" ] || { echo "::error::仓库里找不到 $PONWRT_REF"; exit 1; }
+              git -C /tmp/mirror-src fetch -q --depth=1 origin "$SHA"
+            fi
+            git -C /tmp/mirror-src checkout -q FETCH_HEAD
+            git clone --depth 1 "$SMALL_URL" /tmp/mirror-feeds/small
+            tar -czf "$SRC_ASSET" -C /tmp mirror-src mirror-feeds
+            echo "upstream snapshot: $(git -C /tmp/mirror-src rev-parse --short HEAD)"
+          else
+            LAST_TAG=$(gh api "repos/$REPO/releases?per_page=100" --jq '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) ] | sort_by(.created_at) | reverse | .[0].tag_name // ""' 2>/dev/null)
+            echo "upstream unavailable; reuse source from $LAST_TAG"
+            gh release download "$LAST_TAG" --repo "$REPO" --pattern "$SRC_ASSET" --dir . --clobber
+          fi
+          test -s "$SRC_ASSET"
+          ls -lh "$SRC_ASSET"
+          rm -rf /tmp/mirror-src /tmp/mirror-feeds
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-snapshot-an758x
+          path: an758x-src.tar.gz
+          if-no-files-found: error
+
   build:
+    needs: [check-upstream, prepare-source]
+    if: ${{ needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    outputs:
+      kv: ${{ steps.resolve.outputs.kv }}
     env:
       PONWRT_REF: ${{ inputs.ponwrt_ref || 'master' }}
-      # 编译用具体 config（OpenWrt 必须选一个 subtarget），默认 an7581。
-      # an7581 与 an7583 架构同为 aarch64_cortex-a53、内核同为 6.18，产出完全通用。
       FW_CONFIG: ${{ inputs.target || 'an7581' }}
-      # 发布名固定为 an758x，表示 7581/7583 通用包（tag / artifact / release 标题都用它）。
       FW_TARGET: an758x
+      TZ: Asia/Shanghai
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
       - name: Checkout (诊断要写回仓库)
@@ -59,8 +148,6 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          # 某些 runner 镜像自带 packages.microsoft.com，偶发 403 会让 apt update 整体失败。
-          # 先禁用该源，再带重试更新，避免构建卡在装依赖这步。
           for f in /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; do
             [ -f "$f" ] && sudo mv "$f" "$f.disabled" || true
           done
@@ -68,24 +155,25 @@ jobs:
           sudo apt-get install -y --no-install-recommends asciidoc autoconf automake autopoint binutils bison build-essential bzip2 ccache clang cmake cpio curl device-tree-compiler flex gawk gettext git g++-multilib gcc-multilib gperf help2man intltool libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev libtool libyaml-dev lld llvm ninja-build p7zip-full patch pkgconf python3 python3-docutils python3-pip python3-ply python3-pyelftools qemu-utils re2c rsync scons squashfs-tools subversion swig texinfo uglifyjs unzip wget xmlto xxd zlib1g-dev zstd zip
           sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/*
 
-      - name: Clone ponwrt at the firmware commit
+      - name: Download source snapshot artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: source-snapshot-an758x
+          path: source-dl
+
+      - name: Extract source snapshot to /tmp/pw
+        env:
+          SRC_ASSET: ${{ env.SRC_ASSET }}
         run: |
-          REF="${{ env.PONWRT_REF }}"
-          git init -q /tmp/pw
-          git -C /tmp/pw remote add origin https://github.com/pbs05/ponwrt.git
-          if git -C /tmp/pw fetch -q --depth=1 origin "$REF"; then
-            echo "直接取到 $REF"
-          else
-            SHA=$(git ls-remote https://github.com/pbs05/ponwrt.git | awk '{print $1}' | grep -i "^${REF}" | head -1)
-            [ -n "$SHA" ] || { echo "::error::仓库里找不到 $REF"; exit 1; }
-            git -C /tmp/pw fetch -q --depth=1 origin "$SHA"
-          fi
-          git -C /tmp/pw checkout -q FETCH_HEAD
+          set -euo pipefail
+          tar -xzf "source-dl/$SRC_ASSET" -C /tmp
+          mv /tmp/mirror-src /tmp/pw
+          rm -rf source-dl
           git -C /tmp/pw tag -f v0.0.0-build >/dev/null 2>&1 || true
           echo "ponwrt HEAD: $(git -C /tmp/pw rev-parse --short HEAD)"
+          [ -f /tmp/pw/feeds.conf.default ] || { echo "::error::源码快照里没有 feeds.conf.default"; exit 1; }
 
-          # 固定签名密钥：OpenWrt 默认读 $(TOPDIR)/private-key.pem 与 public-key.pem，
-          # 没有就自己随机生成一把（每次构建公钥都变，设备上得反复装）。
+          # 固定签名密钥：OpenWrt 默认读 $(TOPDIR)/private-key.pem 与 public-key.pem
           if [ -f "$GITHUB_WORKSPACE/keys/private-key.pem" ]; then
             cp "$GITHUB_WORKSPACE/keys/private-key.pem" "$GITHUB_WORKSPACE/keys/public-key.pem" /tmp/pw/
             echo "已放入固定签名密钥"
@@ -94,38 +182,11 @@ jobs:
           fi
 
       - name: Harden libffi InstallDev (fficonfig.h copy must never break the build)
-        run: |
-          cd /tmp/pw
-          python3 - <<'PY'
-          import os
-          # 上游源码结构会变化: libffi Makefile 可能源码自带, 也可能改由 feed 提供。
-          # 逐个探测常见路径, 命中才加固; 都不存在则跳过, 加固步骤绝不中断构建。
-          candidates = [
-              "package/libs/libffi/Makefile",
-              "feeds/packages/libs/libffi/Makefile",
-              "package/feeds/packages/libffi/Makefile",
-          ]
-          p = next((f for f in candidates if os.path.isfile(f)), None)
-          if p is None:
-              print("未找到 libffi Makefile, 可能已改由 feed 提供, 跳过加固")
-              raise SystemExit(0)
-          lines = open(p, encoding="utf-8", errors="replace").read().splitlines(True)
-          hit = next((i for i, l in enumerate(lines) if "GNU_TARGET_NAME)*/fficonfig.h" in l), None)
-          if hit is None:
-              print("libffi InstallDev 无硬编码 fficonfig.h 拷贝行, 跳过加固:", p)
-          elif hit == 0 or "$(CP)" not in lines[hit-1]:
-              print("libffi InstallDev 结构与预期不同, 跳过加固以免破坏:", p)
-          else:
-              repl = "\tsh -c 'cp -fpR \"$(PKG_BUILD_DIR)\"/*/fficonfig.h \"$(1)/usr/include/\" 2>/dev/null || true'\n"
-              lines[hit-1:hit+2] = [repl]
-              open(p, "w", encoding="utf-8").write("".join(lines))
-              print("已把硬编码的 $(GNU_TARGET_NAME)* 拷贝改成容错 glob:", p)
-          PY
-          echo "--- libffi 加固检查完成"
+        run: bash "$GITHUB_WORKSPACE/scripts/fix-libffi.sh"
+
       - name: Add third-party feeds
         run: |
           cd /tmp/pw
-          # kenzok8/small：passwall / passwall2 / openclash / ssr-plus / nikki 的 LuCI 与全部内核二进制
           grep -q "src-git small" feeds.conf.default || echo "src-git small https://github.com/kenzok8/small.git" >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
@@ -153,7 +214,6 @@ jobs:
             enable "$p"
           done
 
-          # 强制开启 apk 签名：不开的话生成的包没签名，设备上怎么装都报 UNTRUSTED
           for k in CONFIG_SIGN_EACH_PACKAGE CONFIG_SIGNED_PACKAGES; do
             sed -i "s|^# *${k} is not set$|${k}=y|" .config
             grep -q "^${k}=y" .config || echo "${k}=y" >> .config
@@ -192,11 +252,9 @@ jobs:
           df -h /
 
       - name: Resolve kernel version (tag and build-info must carry the real kernel)
+        id: resolve
         run: |
           cd /tmp/pw
-          # 上游 2025-04 起（ponwrt 提交 8865dade）把内核版本定义从 include/kernel-version.mk
-          # 搬到了 target/linux/generic/kernel-<x>，旧写法永远抓不到，KV 为空，
-          # tag 就成了畸形名，gh release create 直接 422。
           KV=""
           for d in build_dir/target-*/linux-*/linux-[0-9]*.[0-9]*.[0-9]* ; do
             if [ -d "$d" ] && [ -f "$d/Makefile" ]; then
@@ -230,13 +288,13 @@ jobs:
               ;;
           esac
           echo "KV=$KV" >> "$GITHUB_ENV"
+          echo "kv=$KV" >> "$GITHUB_OUTPUT"
           echo "解析到内核版本：$KV"
 
       - name: Build proxy packages
         run: bash "$GITHUB_WORKSPACE/scripts/build-packages.sh"
 
       - name: Verify per-panel bundle apks
-        # 整合包已由 build-packages.sh 在同一步里产出并拷到 $OUT/bundle，这里只核对，不再重复编。
         run: |
           OUT=/tmp/out/proxy-apks
           echo "=== 整合包清单（由 build-packages.sh 产出）"
@@ -253,7 +311,6 @@ jobs:
           find bin/packages -name '*.apk' -not -name 'proxy-bundle-*' -exec cp -n {} "$OUT/apk/" \;
           echo "收集到 $(ls "$OUT/apk" | wc -l) 个散包，$(ls "$OUT/bundle" 2>/dev/null | wc -l) 个整合包"
 
-          # 签名公钥随包发布：设备上装一次，之后 LuCI 上传安装就能直接验签
           if [ -f public-key.pem ]; then
             cp public-key.pem "$OUT/apk-signing-key.pem"
             echo "签名公钥已复制"
@@ -447,16 +504,45 @@ jobs:
             git push || echo "::warning::诊断提交推送失败（分支保护？）"
           fi
 
-      - name: Publish to GitHub Release
+  release:
+    needs: [check-upstream, build]
+    if: always() && needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+
+      - name: Collect bundle apks
+        run: |
+          mkdir -p final-release
+          for f in all-artifacts/proxy-apks-an758x/bundle/*; do
+            [ -f "$f" ] || continue
+            cp "$f" "final-release/$(basename "$f")"
+          done
+          [ -f all-artifacts/proxy-apks-an758x/build-info.txt ] && cp all-artifacts/proxy-apks-an758x/build-info.txt /tmp/build-info.txt || true
+          [ -f all-artifacts/proxy-apks-an758x/failed.txt ] && cp all-artifacts/proxy-apks-an758x/failed.txt /tmp/failed.txt || true
+          echo "整合包数量: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)"
+
+      - name: Attach source snapshot to release
+        uses: actions/download-artifact@v4
+        with:
+          name: source-snapshot-an758x
+          path: final-release
+
+      - name: Publish release with source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          FW_TARGET: ${{ env.FW_TARGET }}
+          SRC_ASSET: ${{ env.SRC_ASSET }}
+          KV: ${{ needs.build.outputs.kv }}
+          BODY_LINES: ${{ needs.check-upstream.outputs.body_lines }}
         run: |
-          TAG="proxy-apks-${{ env.FW_TARGET }}-${KV}"
-          if [ -z "${KV}" ]; then
-            echo "::error::KV 为空，拒绝发布"
-            exit 1
-          fi
+          set -euo pipefail
+          TAG="${FW_TAG_PREFIX}${KV}"
+          [ -n "${KV}" ] || { echo "::error::KV 为空，拒绝发布"; exit 1; }
           case "$TAG" in
             *[!0-9A-Za-z._-]*|*-)
               echo "::error::非法 tag 名：'$TAG'"
@@ -464,12 +550,14 @@ jobs:
               ;;
           esac
           NOTES=/tmp/notes.md
-          BUNDLE_DIR=/tmp/out/proxy-apks/bundle
-          ROOT_DIR=/tmp/out/proxy-apks
           {
-            cat "$ROOT_DIR/build-info.txt"
-            echo "整合包：$(ls "$BUNDLE_DIR"/*.apk 2>/dev/null | wc -l)（本 release 只放整合包，不提供散包）"
-            echo "通用包：架构 aarch64_cortex-a53、内核 6.18，an7581 / an7583 都能装（内核模块由设备固件源提供）。"
+            echo "Airoha an758x 代理面板整合包（apk / aarch64_cortex-a53 / 内核 ${KV}）"
+            echo "源码: pbs05/ponwrt @ ${{ needs.check-upstream.outputs.upstream_short_sha }}；插件 feed: kenzok8/small。"
+            echo "整合包: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)（本 release 只放整合包，不提供散包）"
+            echo "源码快照: $SRC_ASSET（基座树 + small 浅克隆，防删库续编）。"
+            echo "通用包：an7581 / an7583 都能装；内核模块由设备固件源提供。"
+            echo
+            printf '%s\n' "$BODY_LINES"
             echo
             echo "手动安装（先把 apk 传到设备 /tmp 目录，不装证书公钥）："
             echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
@@ -479,29 +567,22 @@ jobs:
             cat /tmp/failed.txt 2>/dev/null || echo "（无）"
           } > "$NOTES"
 
-          # 只发布 6 个整合包：散包、签名证书、README、install.sh、索引一律不上传。
           FILES=()
-          for f in "$BUNDLE_DIR"/*.apk; do [ -s "$f" ] && FILES+=("$f"); done
-          if [ "${#FILES[@]}" -eq 0 ]; then
-            echo "::error::没有可发布的整合包，拒绝发布"
-            exit 1
-          fi
-          echo "发布 ${#FILES[@]} 个整合包"
+          for f in final-release/*; do [ -s "$f" ] && FILES+=("$f"); done
+          [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有可发布的产物"; exit 1; }
+          echo "发布 ${#FILES[@]} 个产物到 $TAG"
 
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$TAG" --notes-file "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$GH_REPO"
+            gh release edit "$TAG" --notes-file "$NOTES" --latest --repo "$GH_REPO"
           else
-            gh release create "$TAG" "${FILES[@]}" --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest --repo "$GITHUB_REPOSITORY"
+            gh release create "$TAG" "${FILES[@]}" --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest --repo "$GH_REPO"
           fi
 
-          # 清理 release 上遗留的非整合包资产（旧版曾上传散包/证书/索引），
-          # 保证 release 永远只有 proxy-bundle-*.apk。GITHUB_TOKEN 有 contents:write 权限。
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" \
-            --jq '.assets[]? | select(.name | startswith("proxy-bundle-") | not) | .id' 2>/dev/null \
+          gh api --paginate "repos/$GH_REPO/releases/tags/$TAG" \
+            --jq '.assets[]? | select((.name | startswith("proxy-bundle-")) | not and (.name | endswith("-src.tar.gz") | not)) | .id' 2>/dev/null \
           | while read -r aid; do
-              [ -n "$aid" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$aid" >/dev/null 2>&1 || true
+              [ -n "$aid" ] && gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid" >/dev/null 2>&1 || true
             done
           echo "release 清理完成，当前资产："
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null
-
+          gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[].name' 2>/dev/null
