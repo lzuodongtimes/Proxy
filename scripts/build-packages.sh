@@ -1,5 +1,5 @@
 #!/bin/bash
-# 只编六个面板及其依赖，并在同一步里产出六个整合包。
+# 只编五个面板及其依赖，并在同一步里产出五个整合包。
 #
 # 已踩过的坑（都写在这里，别再踩）：
 #  1) 在整机 206 包的 .config 上跑 make package/compile，3 小时也编不完，面板轮不上——改成逐个面板编。
@@ -44,11 +44,11 @@ mkdir -p "$OUT/bundle" "$OUT/apk" "$DIAG"
 cp "$GITHUB_WORKSPACE/scripts/merge-bundle.sh" /tmp/pw/merge-bundle.sh
 chmod +x /tmp/pw/merge-bundle.sh
 
-PANEL_DIRS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-ssr-plus luci-app-homeproxy"
-I18N="luci-i18n-passwall-zh-cn luci-i18n-passwall2-zh-cn luci-i18n-nikki-zh-cn luci-i18n-ssr-plus-zh-cn luci-i18n-homeproxy-zh-cn"
+PANEL_DIRS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-homeproxy"
+I18N="luci-i18n-passwall-zh-cn luci-i18n-passwall2-zh-cn luci-i18n-nikki-zh-cn luci-i18n-homeproxy-zh-cn"
 CORES="xray-core sing-box mihomo nikki"
 KMODS="${KMODS_OVERRIDE:-kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy}"
-BUNDLES="passwall passwall2 openclash nikki ssr-plus homeproxy"
+BUNDLES="passwall passwall2 openclash nikki homeproxy"
 declare -A BPK
 
 # 包名别名：mihomo 由 nikki feed 的 mihomo-meta 提供（PROVIDES:=mihomo），
@@ -125,7 +125,6 @@ gen passwall  "PassWall 整合包（含核心与中文）"   "luci-app-passwall 
 gen passwall2 "PassWall2 整合包（含核心与中文）"  "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box libcronet chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
 gen openclash "OpenClash 整合包（含 mihomo 与中文）" "luci-app-openclash mihomo geoview"
 gen nikki     "Nikki 整合包（含 mihomo 与中文）"     "luci-app-nikki luci-i18n-nikki-zh-cn nikki mihomo"
-gen ssr-plus  "SSR Plus+ 整合包（含核心与中文）"     "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev-ssr-check shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-nat shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks v2ray-geoip geoview dns2tcp tcping lyaml"
 gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box libcronet"
 
 # 整合包要并入的全部辅助包并集：面板 Depends 未必自动拉这些（dns2tcp 等），
@@ -146,7 +145,7 @@ for p in $PANEL_DIRS $I18N $CORES $KMODS $AUX; do echo "CONFIG_PACKAGE_$p=y" >> 
 # mihomo 别名变体兜底：基座自带真实 mihomo 时该符号无害；nikki feed 目标由它提供核心。
 echo "CONFIG_PACKAGE_mihomo-meta=y" >> .config
 for n in $BUNDLES; do echo "CONFIG_PACKAGE_proxy-bundle-$n=y" >> .config; done
-for pfx in luci-app-passwall luci-app-passwall2 luci-app-ssr-plus; do
+for pfx in luci-app-passwall luci-app-passwall2; do
   for k in INCLUDE_Shadowsocks_Rust_Client INCLUDE_Shadowsocks_Rust_Server; do
     echo "# CONFIG_PACKAGE_${pfx}_${k} is not set" >> .config
   done
