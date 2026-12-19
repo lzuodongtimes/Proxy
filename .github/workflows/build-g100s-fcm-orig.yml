@@ -335,6 +335,7 @@ jobs:
             cp "$f" "final-release/$(basename "$f")"
           done
           [ -f all-artifacts/proxy-orig-g100s-fcm/failed.txt ] && cp all-artifacts/proxy-orig-g100s-fcm/failed.txt /tmp/failed.txt || true
+          [ -f all-artifacts/proxy-orig-g100s-fcm/diag/failed.txt ] && cp all-artifacts/proxy-orig-g100s-fcm/diag/failed.txt /tmp/failed.txt || true
           echo "整合包数量: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)"
 
       - name: Attach source snapshot to release
@@ -388,6 +389,6 @@ jobs:
             --jq '.assets[]? | select((.name | startswith("proxy-bundle-")) | not and (.name | endswith("-src.tar.gz") | not)) | .id' 2>/dev/null \
           | while read -r aid; do
               [ -n "$aid" ] && gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid" >/dev/null 2>&1 || true
-            done
+            done || true
           echo "发布完成，当前资产："
-          gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[].name' 2>/dev/null
+          gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[].name' 2>/dev/null || true
