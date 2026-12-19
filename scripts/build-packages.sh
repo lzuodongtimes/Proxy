@@ -86,7 +86,10 @@ find_tgt() {
   for c in "package/$1" package/feeds/*/"$1"; do [ -d "$c" ] && { echo "$c"; return 0; }; done
   # 二进制包名≠源码目录名时（如 shadowsocksr-libev-ssr-redir 来自 shadowsocksr-libev/，
   # 没有以它命名的目录），从 tmp/.packageinfo 的 Source-Makefile 反查源码目录兜底（坑 #13）。
-  mf=$(awk -v p="$1" '$1=="Package:"{f=($2==p)} f&&$1=="Source-Makefile:"{print $2;exit}' tmp/.packageinfo 2>/dev/null)
+  # scan.mk 先 echo Source-Makefile 再输出该 Makefile 的 Package/Depends，
+  # 所以必须记住最近的 Source-Makefile，命中目标 Package 时打印它。
+  # 旧写法（先置 f 再等下一个 Source-Makefile）会取到下一个包的 Makefile，导致编错目标。
+  mf=$(awk -v p="$1" '$1=="Source-Makefile:"{sm=$2} $1=="Package:"&&$2==p{print sm;exit}' tmp/.packageinfo 2>/dev/null)
   dir=${mf%/Makefile}
   if [ -n "$mf" ] && [ -d "$dir" ]; then
     case "$dir" in package/*) echo "$dir";; *) echo "package/$dir";; esac
