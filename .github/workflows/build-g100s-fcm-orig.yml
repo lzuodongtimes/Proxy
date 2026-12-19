@@ -355,6 +355,13 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${FW_TAG_PREFIX}${KV}"
+          [ -n "${KV}" ] || { echo "::error::KV 为空，拒绝发布"; exit 1; }
+          case "$TAG" in
+            *[!0-9A-Za-z._-]*|*-)
+              echo "::error::非法 tag 名：'$TAG'"
+              exit 1
+              ;;
+          esac
           NOTES=/tmp/notes.md
           {
             echo "G100S FCM 代理面板整合包（apk / aarch64_cortex-a53 / 内核 ${KV}）"
