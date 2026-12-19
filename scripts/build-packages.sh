@@ -51,6 +51,15 @@ KMODS="${KMODS_OVERRIDE:-kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag
 BUNDLES="passwall passwall2 openclash nikki ssr-plus homeproxy"
 declare -A BPK
 
+# 包名别名：mihomo 由 nikki feed 的 mihomo-meta 提供（PROVIDES:=mihomo），
+# 编译/查找/校验时按别名兜底，避免 defconfig 选不中、合并找不到产物目录。
+alias_pkg() {
+  case "$1" in
+    mihomo) echo mihomo-meta ;;
+    *) echo "$1" ;;
+  esac
+}
+
 run_make() {
   local label="$1" tmo="$2" log="$3"; shift 3
   local start pid rc
@@ -119,13 +128,23 @@ gen nikki     "Nikki 整合包（含 mihomo 与中文）"     "luci-app-nikki lu
 gen ssr-plus  "SSR Plus+ 整合包（含核心与中文）"     "luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn xray-core shadowsocksr-libev-ssr-check shadowsocksr-libev-ssr-local shadowsocksr-libev-ssr-nat shadowsocksr-libev-ssr-redir shadowsocksr-libev-ssr-server chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks v2ray-geoip geoview dns2tcp tcping lyaml"
 gen homeproxy "HomeProxy 整合包（含 sing-box 与中文）" "luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box libcronet"
 
+# 整合包要并入的全部辅助包并集：面板 Depends 未必自动拉这些（dns2tcp 等），
+# 不显式写进 .config，defconfig 会保持未选中，依赖编译空跑 rc=0 但不出 apk。
+AUX=""
+for n in $BUNDLES; do
+  for p in ${BPK[$n]}; do AUX="$AUX $p"; done
+done
+AUX="$(echo $AUX | tr ' ' '\n' | sort -u)"
+
 # ---------- 2. 裁 .config ----------
 echo "=== 裁剪 .config（只留六个面板的依赖闭包）"
 cp .config .config.full.bak
 BEFORE=$(grep -c '^CONFIG_PACKAGE_.*=y' .config.full.bak)
 grep -v '^CONFIG_PACKAGE_' .config | grep -v '^# CONFIG_PACKAGE_' > .config.pruned
 mv .config.pruned .config
-for p in $PANEL_DIRS $I18N $CORES $KMODS; do echo "CONFIG_PACKAGE_$p=y" >> .config; done
+for p in $PANEL_DIRS $I18N $CORES $KMODS $AUX; do echo "CONFIG_PACKAGE_$p=y" >> .config; done
+# mihomo 别名变体兜底：基座自带真实 mihomo 时该符号无害；nikki feed 目标由它提供核心。
+echo "CONFIG_PACKAGE_mihomo-meta=y" >> .config
 for n in $BUNDLES; do echo "CONFIG_PACKAGE_proxy-bundle-$n=y" >> .config; done
 for pfx in luci-app-passwall luci-app-passwall2 luci-app-ssr-plus; do
   for k in INCLUDE_Shadowsocks_Rust_Client INCLUDE_Shadowsocks_Rust_Server; do
@@ -169,10 +188,11 @@ done
 for n in $BUNDLES; do
   echo "=== 打整合包 proxy-bundle-$n"
   for d in ${BPK[$n]}; do
-    ls -d build_dir/target-*/"$d"/ipkg-*/"$d" >/dev/null 2>&1 && continue
-    tgt=$(find_tgt "$d") || { echo "  (补编跳过：$d 不在树里)"; continue; }
+    ad=$(alias_pkg "$d")
+    ls -d build_dir/target-*/"$ad"/ipkg-*/"$ad" >/dev/null 2>&1 && continue
+    tgt=$(find_tgt "$ad") || { echo "  (补编跳过：$d 不在树里)"; continue; }
     echo "  补编 $d"
-    run_make "dep-$d" 1800 "/tmp/log-dep-$d.txt" "$tgt/compile" || echo "$d (dep compile failed)" >> /tmp/failed.txt
+    run_make "dep-$ad" 1800 "/tmp/log-dep-$ad.txt" "$tgt/compile" || echo "$d (dep compile failed)" >> /tmp/failed.txt
   done
   run_make "bundle-$n" 3000 "/tmp/log-bundle-$n.txt" V=s -j1 "package/proxy-bundle-$n/compile" || echo "bundle-$n (failed)" >> /tmp/failed.txt
   f=$(find bin/packages bin/targets -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
@@ -187,7 +207,8 @@ done
 
 echo "=== 面板/核心 apk 到位情况"
 for p in $PANEL_DIRS $I18N $CORES $KMODS; do
-  if find bin/packages bin/targets -name "$p-*.apk" 2>/dev/null | grep -q .; then echo "  OK $p"; else echo "  缺 $p"; echo "$p (missing)" >> /tmp/failed.txt; fi
+  ap=$(alias_pkg "$p")
+  if find bin/packages bin/targets -name "$ap-*.apk" 2>/dev/null | grep -q .; then echo "  OK $p"; else echo "  缺 $p"; echo "$p (missing)" >> /tmp/failed.txt; fi
 done
 
 # kmod 的 apk 在 bin/targets 下，统一收进散包目录，供设备补装系统依赖
@@ -201,5 +222,6 @@ cat /tmp/failed.txt 2>/dev/null || true
 { df -h / /tmp; echo; du -sh build_dir staging_dir bin dl 2>/dev/null; echo; echo "apk 总数: $(find bin/packages bin/targets -name '*.apk' | wc -l)"; } > "$DIAG/df-final.txt" 2>&1 || true
 dmesg 2>/dev/null | grep -iE 'no space|ext4|out of memory|killed process' | tail -30 > "$DIAG/dmesg.txt" 2>/dev/null || true
 cp /tmp/failed.txt "$DIAG/" 2>/dev/null || true
+cp /tmp/failed.txt "$OUT/" 2>/dev/null || true
 cp /tmp/log-*.txt "$DIAG/" 2>/dev/null || true
 echo "=== 诊断已落 $DIAG"
