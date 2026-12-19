@@ -115,11 +115,15 @@ gen() {
   {
     echo "BUNDLE_NAME:=proxy-bundle-$name"
     echo "BUNDLE_TITLE:=$title"
-    echo "BUNDLE_DEPENDS:=$SYS_DEPS $extra"
+    # 依赖只取「被合并包自身 Depends 的并集」：每个面板只声明自己真正需要的系统包。
+    # 旧版把全局 SYS_DEPS 塞进每个整合包，导致 HomeProxy/Nikki/PassWall 也被要求
+    # 安装 OpenClash 专用的 ruby / ruby-yaml / sqlite3-cli 等，装到精简固件上必挂。
+    echo "BUNDLE_DEPENDS:=$extra"
     echo "BUNDLE_PKGS:=$pkgs"
     cat "$TMPL"
   } > "$d/Makefile"
   echo "  $name：额外并入依赖 $(echo $extra | wc -w) 个"
+  echo "  $name 运行时依赖: $(printf '%s' "$extra" | tr '\n' ' ')"
 }
 gen passwall  "PassWall 整合包（含核心与中文）"   "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box libcronet chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy smartdns v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
 gen passwall2 "PassWall2 整合包（含核心与中文）"  "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box libcronet chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
