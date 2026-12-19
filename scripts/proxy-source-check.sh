@@ -28,8 +28,10 @@ LAST_BODY=""
 REL_READ_FAILED=0
 
 read_last_release() {
+  local jq_excl=""
+  [ -n "${FW_TAG_EXCLUDE:-}" ] && jq_excl=" | select(.tag_name | startswith(\"${FW_TAG_EXCLUDE}\") | not)"
   LAST_REL_JSON="$(gh api "repos/$REPO/releases?per_page=100" --jq \
-    '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) ] | sort_by(.created_at) | reverse | .[0] // empty' 2>/dev/null || true)"
+    '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'"))'"$jq_excl"' ] | sort_by(.created_at) | reverse | .[0] // empty' 2>/dev/null || true)"
   if [ -z "$LAST_REL_JSON" ]; then
     REL_READ_FAILED=1
     LAST_BODY=""
@@ -40,7 +42,7 @@ read_last_release() {
 
 body_get() {
   local label="$1"
-  printf '%s' "$LAST_BODY" | grep -oE "${label}:[[:space:]]*[0-9a-zA-Z._-]+" | head -n1 | awk '{print $2}' || true
+  printf '%s' "$LAST_BODY" | grep -oE "${label}:[[:space:]]*[0-9a-zA-Z._-]+" | head -n1 | sed -E "s/^${label}:[[:space:]]*//" || true
 }
 
 # probe_head <url> <ref> -> sha (stdout), 3 次重试
@@ -50,7 +52,15 @@ probe_head() {
   if [ -z "$ref" ] || [ "$ref" = "HEAD" ]; then
     query="HEAD"
   elif [ ${#ref} -eq 40 ] && [ -z "$(printf %s "$ref" | tr -d '0-9a-f')" ]; then
-    query="$ref"
+    # git ls-remote 对纯 40 位 commit 返回空（它只匹配 ref 名），改用 fetch 探测对象是否存在
+    for i in 1 2 3; do
+      if git fetch --quiet --depth=1 "$url" "$ref" 2>/dev/null; then
+        printf %s "$ref"
+        return 0
+      fi
+      sleep 5
+    done
+    return 1
   else
     query="refs/heads/$ref"
   fi
