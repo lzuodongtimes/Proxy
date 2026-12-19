@@ -29,12 +29,12 @@ echo "合并 $# 个包到整合包根目录"
 # 实际来源，方便下次排查。
 find_idir() {
   _d="$1"
-  _src=$(ls -d "$BDIR"/"$_d"/ipkg-*/"$_d" 2>/dev/null | head -1)
-  if [ -n "$_src" ] && [ -d "$_src" ]; then
-    echo "$_src"
-    return 0
-  fi
-  find "$BDIR" -maxdepth 4 -type d \( -path "*/ipkg-*/$_d" -o -path "*/.pkgdir/$_d" \) 2>/dev/null | head -1
+  for _c in "$_d" $( [ "$_d" = "mihomo" ] && echo mihomo-meta ); do
+    _src=$(ls -d "$BDIR"/"$_c"/ipkg-*/"$_c" 2>/dev/null | head -1)
+    if [ -n "$_src" ] && [ -d "$_src" ]; then echo "$_src"; return 0; fi
+    _src=$(find "$BDIR" -maxdepth 4 -type d \( -path "*/ipkg-*/$_c" -o -path "*/.pkgdir/$_c" \) 2>/dev/null | head -1)
+    if [ -n "$_src" ]; then echo "$_src"; return 0; fi
+  done
   return 0
 }
 
@@ -48,10 +48,12 @@ for d in "$@"; do
       luci-i18n-*-zh-cn)
         app=${d#luci-i18n-}
         app=${app%-zh-cn}
-        lmo=$(find "$BDIR" -type f -name "$app.zh-cn.lmo" 2>/dev/null | head -1)
+        # DEST 在 build_dir 树内，find 必须排除整合包自己刚拷进去的 lmo，否则会把
+        # 已在 DEST 的文件再 cp 到自身（cp: are the same file）导致打包配方 Error 1。
+        lmo=$(find "$BDIR" -type f -name "$app.zh-cn.lmo" ! -path "$DEST/*" 2>/dev/null | head -1)
         if [ -n "$lmo" ]; then
           mkdir -p "$DEST/usr/lib/lua/luci/i18n"
-          cp -fp "$lmo" "$DEST/usr/lib/lua/luci/i18n/"
+          [ "$lmo" != "$DEST/usr/lib/lua/luci/i18n/$app.zh-cn.lmo" ] && cp -fp "$lmo" "$DEST/usr/lib/lua/luci/i18n/"
           echo "  + $d（从编译树直接补入 $app.zh-cn.lmo）"
           continue
         fi
@@ -61,16 +63,20 @@ for d in "$@"; do
     miss="$miss $d"
     continue
   fi
+  case "$src" in
+    "$DEST"|"$DEST"/*) echo "  = $d 源与目标重叠，跳过"; continue ;;
+  esac
   n=$(find "$src" -type f | wc -l)
   echo "  + $d ($n 个文件 ← ${src#"$BDIR"/})"
-  cp -fpR "$src"/. "$DEST"/
+  # -n 不覆盖已存在文件：面板自带 lmo 与 i18n 子包同名时不再触发 same-file 报错
+  cp -fnR "$src"/. "$DEST"/ 2>/dev/null || cp -fpR "$src"/. "$DEST"/
   # 即使包目录匹配，也兜底确认 .lmo 真的并进来了
   case "$d" in
     luci-i18n-*-zh-cn)
       app=${d#luci-i18n-}
       app=${app%-zh-cn}
       if [ ! -f "$DEST/usr/lib/lua/luci/i18n/$app.zh-cn.lmo" ]; then
-        lmo=$(find "$BDIR" -type f -name "$app.zh-cn.lmo" 2>/dev/null | head -1)
+        lmo=$(find "$BDIR" -type f -name "$app.zh-cn.lmo" ! -path "$DEST/*" 2>/dev/null | head -1)
         if [ -n "$lmo" ]; then
           mkdir -p "$DEST/usr/lib/lua/luci/i18n"
           cp -fp "$lmo" "$DEST/usr/lib/lua/luci/i18n/"
