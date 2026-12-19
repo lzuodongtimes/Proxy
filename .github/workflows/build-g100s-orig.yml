@@ -60,6 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          FW_TAG_EXCLUDE: proxy-orig-g100s-fcm-
         run: bash scripts/proxy-source-check.sh
 
   prepare-source:
@@ -76,6 +77,7 @@ jobs:
           PLUGIN_FEEDS: ${{ env.PLUGIN_FEEDS }}
           SRC_ASSET: ${{ env.SRC_ASSET }}
           FW_TAG_PREFIX: ${{ env.FW_TAG_PREFIX }}
+          FW_TAG_EXCLUDE: proxy-orig-g100s-fcm-
         run: |
           set -euo pipefail
           if [ "$SOURCE_MODE" = "upstream" ]
@@ -102,7 +104,7 @@ jobs:
             tar -czf "$SRC_ASSET" -C /tmp mirror-src mirror-feeds
             echo "upstream snapshot: $(git -C /tmp/mirror-src rev-parse --short HEAD)"
           else
-            LAST_TAG=$(gh api "repos/$REPO/releases?per_page=100" --jq '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) ] | sort_by(.created_at) | reverse | .[0].tag_name // ""' 2>/dev/null)
+            LAST_TAG=$(gh api "repos/$REPO/releases?per_page=100" --jq '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) | select(.tag_name | startswith("'"$FW_TAG_EXCLUDE"'") | not) ] | sort_by(.created_at) | reverse | .[0].tag_name // ""' 2>/dev/null)
             echo "upstream unavailable; reuse source from $LAST_TAG"
             gh release download "$LAST_TAG" --repo "$REPO" --pattern "$SRC_ASSET" --dir . --clobber
           fi
