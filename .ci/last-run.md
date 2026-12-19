@@ -3,9 +3,9 @@
 | 项 | 值 |
 | --- | --- |
 | job 结论 | success |
-| 触发 | workflow_dispatch / main |
-| 提交 | a50444e7 |
-| 时间(UTC) | 2026-12-19T12:05:23Z |
+| 触发 | schedule / main |
+| 提交 | 32cc391b |
+| 时间(UTC) | 2026-12-19T14:40:14Z |
 
 ## 磁盘
 ```
@@ -13,7 +13,7 @@ Filesystem      Size  Used Avail Use% Mounted on
 /dev/root       145G   45G  100G  32% /
 /dev/root       145G   45G  100G  32% /
 
-18G	/tmp/pw/build_dir
+19G	/tmp/pw/build_dir
 2.1G	/tmp/pw/staging_dir
 285M	/tmp/pw/bin
 3.1G	/tmp/pw/dl
@@ -26,11 +26,11 @@ Filesystem      Size  Used Avail Use% Mounted on
 ## 整合包结果
 ```
 total 182M
--rw-r--r-- 1 runner runner 27M Dec 19 20:05 proxy-bundle-homeproxy-1.0.0-r1.apk
--rw-r--r-- 1 runner runner 20M Dec 19 20:03 proxy-bundle-nikki-1.0.0-r1.apk
--rw-r--r-- 1 runner runner 31M Dec 19 20:01 proxy-bundle-openclash-1.0.0-r1.apk
--rw-r--r-- 1 runner runner 54M Dec 19 19:49 proxy-bundle-passwall-1.0.0-r1.apk
--rw-r--r-- 1 runner runner 53M Dec 19 19:59 proxy-bundle-passwall2-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 27M Dec 19 22:39 proxy-bundle-homeproxy-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 20M Dec 19 22:37 proxy-bundle-nikki-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 31M Dec 19 22:35 proxy-bundle-openclash-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 54M Dec 19 22:24 proxy-bundle-passwall-1.0.0-r1.apk
+-rw-r--r-- 1 runner runner 53M Dec 19 22:34 proxy-bundle-passwall2-1.0.0-r1.apk
 ```
 
 ## log-bundle-homeproxy.txt 尾部 30 行
@@ -63,7 +63,7 @@ SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-a
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-homeproxy_installed
 echo "proxy-bundle-homeproxy" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-homeproxy.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-homeproxy'
-time: package/proxy-bundle-homeproxy/compile#10.19#0.81#11.41
+time: package/proxy-bundle-homeproxy/compile#8.65#0.97#10.24
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -97,7 +97,7 @@ SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-a
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-nikki_installed
 echo "proxy-bundle-nikki" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-nikki.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-nikki'
-time: package/proxy-bundle-nikki/compile#7.98#0.72#9.11
+time: package/proxy-bundle-nikki/compile#6.79#1.00#8.10
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -131,7 +131,7 @@ SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-a
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-openclash_installed
 echo "proxy-bundle-openclash" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-openclash.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-openclash'
-time: package/proxy-bundle-openclash/compile#12.74#1.23#14.57
+time: package/proxy-bundle-openclash/compile#10.51#1.64#12.67
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -165,7 +165,7 @@ SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-a
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-passwall_installed
 echo "proxy-bundle-passwall" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-passwall.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-passwall'
-time: package/proxy-bundle-passwall/compile#31.76#2.84#36.76
+time: package/proxy-bundle-passwall/compile#27.16#4.02#34.83
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -199,7 +199,7 @@ SHELL= flock /tmp/pw/tmp/.root-copy.flock -c 'cp -fpR /tmp/pw/build_dir/target-a
 touch /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/root-airoha/stamp/.proxy-bundle-passwall2_installed
 echo "proxy-bundle-passwall2" >> /tmp/pw/staging_dir/target-aarch64_cortex-a53_musl/pkginfo/proxy-bundle-passwall2.default.install
 make[2]: Leaving directory '/tmp/pw/package/proxy-bundle-passwall2'
-time: package/proxy-bundle-passwall2/compile#31.16#2.64#35.50
+time: package/proxy-bundle-passwall2/compile#26.65#3.69#31.26
 make[1]: Leaving directory '/tmp/pw'
 ```
 
@@ -221,14 +221,14 @@ WARNING: Makefile 'package/feeds/video/qt6svg/Makefile' has a dependency on 'qt6
 WARNING: Makefile 'package/feeds/video/qt6svg/Makefile' has a dependency on 'qt6base-widgets', which does not exist
 feeds/video/frameworks/qt5/qt5base/Config.in:18:error: recursive dependency detected!
 feeds/video/frameworks/qt5/qt5base/Config.in:18:	choice <choice> contains symbol PACKAGE_qt5base-gui
-tmp/.config-package.in:163510:	symbol PACKAGE_qt5base-gui depends on BUILD_qt5base-gui_OPENGL_OPENGLES2
+tmp/.config-package.in:164752:	symbol PACKAGE_qt5base-gui depends on BUILD_qt5base-gui_OPENGL_OPENGLES2
 feeds/video/frameworks/qt5/qt5base/Config.in:23:	symbol BUILD_qt5base-gui_OPENGL_OPENGLES2 is part of choice <choice>
 For a resolution refer to Documentation/kbuild/kconfig-language.rst
 subsection "Kconfig recursive dependency limitations"
 
-tmp/.config-package.in:141977:error: recursive dependency detected!
-tmp/.config-package.in:141977:	symbol PACKAGE_mihomo-alpha depends on PACKAGE_mihomo-meta
-tmp/.config-package.in:141991:	symbol PACKAGE_mihomo-meta depends on PACKAGE_mihomo-alpha
+tmp/.config-package.in:143218:error: recursive dependency detected!
+tmp/.config-package.in:143218:	symbol PACKAGE_mihomo-alpha depends on PACKAGE_mihomo-meta
+tmp/.config-package.in:143232:	symbol PACKAGE_mihomo-meta depends on PACKAGE_mihomo-alpha
 For a resolution refer to Documentation/kbuild/kconfig-language.rst
 subsection "Kconfig recursive dependency limitations"
 
@@ -302,8 +302,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/libs/libtool compile
  make[2] -C package/libs/zlib compile
  make[2] -C package/libs/openssl compile
- make[2] -C package/libs/ncurses compile
  make[2] -C package/libs/pcre2 compile
+ make[2] -C package/libs/ncurses compile
  make[2] -C package/libs/readline compile
  make[2] -C feeds/packages/net/haproxy compile
 ```
@@ -352,8 +352,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/system/ubus compile
  make[2] -C package/system/uci compile
  make[2] -C package/utils/mtd-utils compile
- make[2] -C package/network/services/odhcpd compile
  make[2] -C package/utils/ucode compile
+ make[2] -C package/network/services/odhcpd compile
  make[2] -C package/libs/udebug compile
  make[2] -C package/system/ubox compile
  make[2] -C package/system/fstools compile
@@ -378,8 +378,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/utils/ucode compile
  make[2] -C package/network/utils/iwinfo compile
  make[2] -C feeds/packages/net/cgi-io compile
- make[2] -C feeds/packages/net/curl compile
  make[2] -C package/network/services/odhcpd compile
+ make[2] -C feeds/packages/net/curl compile
  make[2] -C feeds/luci/contrib/package/lucihttp compile
  make[2] -C package/system/rpcd compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-html compile
@@ -391,9 +391,9 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/system/procd compile
  make[2] -C package/system/hardware-support compile
  make[2] -C package/kernel/linux compile
+ make[2] -C package/network/utils/nftables compile
  make[2] -C package/network/utils/fullconenat-nft compile
  make[2] -C package/network/utils/iptables compile
- make[2] -C package/network/utils/nftables compile
  make[2] -C package/network/config/firewall4 compile
  make[2] -C package/network/utils/iproute2 compile
  make[2] -C feeds/nikki/mihomo-meta compile
@@ -403,12 +403,12 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
 
 ## log-dep-luci-i18n-passwall-zh-cn.txt 尾部 30 行
 ```
- make[2] -C package/system/ubus compile
- make[2] -C package/system/uci compile
- make[2] -C feeds/packages/utils/coreutils compile
  make[2] -C feeds/packages/libs/gnutls compile
  make[2] -C package/utils/mtd-utils compile
  make[2] -C package/libs/libbpf compile
+ make[2] -C feeds/packages/net/geoview compile
+ make[2] -C feeds/packages/net/v2ray-plugin compile
+ make[2] -C feeds/packages/net/xray-core compile
  make[2] -C package/utils/ucode compile
  make[2] -C package/network/utils/iwinfo compile
  make[2] -C feeds/packages/net/cgi-io compile
@@ -427,8 +427,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/system/procd compile
  make[2] -C package/system/hardware-support compile
  make[2] -C package/kernel/linux compile
- make[2] -C package/network/utils/iptables compile
  make[2] -C feeds/packages/net/sing-box compile
+ make[2] -C package/network/utils/iptables compile
  make[2] -C package/network/utils/iproute2 compile
  make[2] -C feeds/luci/modules/luci-lua-runtime compile
  make[2] -C feeds/luci/modules/luci-compat compile
@@ -452,10 +452,10 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C feeds/luci/contrib/package/lucihttp compile
  make[2] -C package/system/rpcd compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-html compile
+ make[2] -C feeds/luci/libs/luci-lib-base compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-lua compile
  make[2] -C package/libs/udebug compile
  make[2] -C feeds/luci/libs/rpcd-mod-luci compile
- make[2] -C feeds/luci/libs/luci-lib-base compile
  make[2] -C package/system/ubox compile
  make[2] -C feeds/luci/modules/luci-base compile
  make[2] -C package/system/fstools compile
@@ -498,7 +498,6 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
 
 ## log-dep-mihomo-meta.txt 尾部 30 行
 ```
- make[2] -C package/libs/libffi compile
  make[2] -C package/libs/libmd compile
  make[2] -C package/libs/libnl-tiny compile
  make[2] -C package/libs/ncurses compile
@@ -506,12 +505,13 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/libs/argp-standalone compile
  make[2] -C package/libs/libmnl compile
  make[2] -C package/system/ca-certificates compile
- make[2] -C feeds/packages/lang/golang/golang host-compile
+ make[2] -C feeds/packages/lang/golang/golang1.27 host-compile
  make[2] -C package/libs/libubox compile
  make[2] -C package/libs/pcre2 compile
  make[2] -C package/utils/util-linux compile
  make[2] -C package/libs/elfutils compile
  make[2] -C package/libs/libnftnl compile
+ make[2] -C feeds/packages/lang/golang/golang host-compile
  make[2] -C package/libs/libselinux compile
  make[2] -C package/system/ubus compile
  make[2] -C package/system/uci compile
@@ -556,8 +556,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/system/hardware-support compile
  make[2] -C package/kernel/linux compile
  make[2] -C package/network/utils/fullconenat-nft compile
- make[2] -C package/network/utils/iptables compile
  make[2] -C package/network/utils/nftables compile
+ make[2] -C package/network/utils/iptables compile
  make[2] -C package/network/config/firewall4 compile
  make[2] -C package/network/utils/iproute2 compile
  make[2] -C feeds/nikki/mihomo-meta compile
@@ -598,8 +598,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C feeds/packages/lang/golang/golang host-compile
  make[2] -C package/system/ubus compile
  make[2] -C package/system/uci compile
- make[2] -C package/libs/libselinux compile
  make[2] -C package/utils/mtd-utils compile
+ make[2] -C package/libs/libselinux compile
  make[2] -C package/utils/ucode compile
  make[2] -C package/network/services/odhcpd compile
  make[2] -C package/libs/udebug compile
@@ -682,8 +682,8 @@ make[2]: Entering directory '/tmp/pw/scripts/config'
 make[2]: 'conf' is up to date.
 make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[1] package/feeds/packages/xray-core/compile
- make[2] -C feeds/packages/lang/golang/golang-bootstrap host-compile
  make[2] -C package/utils/lua host-compile
+ make[2] -C feeds/packages/lang/golang/golang-bootstrap host-compile
  make[2] -C package/system/apk host-compile
  make[2] -C package/libs/toolchain compile
  make[2] -C package/system/ca-certificates compile
@@ -694,20 +694,20 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
 
 ## log-luci-app-homeproxy.txt 尾部 30 行
 ```
+ make[2] -C package/libs/musl-fts compile
+ make[2] -C package/libs/libffi compile
  make[2] -C package/libs/libmd compile
  make[2] -C package/libs/libnl-tiny compile
  make[2] -C package/libs/ncurses compile
  make[2] -C package/libs/jansson compile
  make[2] -C package/libs/libmnl compile
- make[2] -C feeds/packages/lang/golang/golang1.27 host-compile
- make[2] -C package/system/ca-certificates compile
+ make[2] -C feeds/packages/lang/golang/golang host-compile
  make[2] -C feeds/packages/libs/libcronet compile
  make[2] -C package/libs/libubox compile
  make[2] -C package/libs/pcre2 compile
- make[2] -C package/utils/util-linux compile
  make[2] -C package/libs/libnftnl compile
- make[2] -C feeds/packages/lang/golang/golang host-compile
  make[2] -C package/libs/libselinux compile
+ make[2] -C package/utils/util-linux compile
  make[2] -C package/system/ubus compile
  make[2] -C package/system/uci compile
  make[2] -C package/utils/mtd-utils compile
@@ -721,8 +721,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/kernel/linux compile
  make[2] -C package/network/utils/fullconenat-nft compile
  make[2] -C package/network/utils/nftables compile
- make[2] -C feeds/packages/net/sing-box compile
  make[2] -C package/network/config/firewall4 compile
+ make[2] -C feeds/packages/net/sing-box compile
  make[2] -C feeds/luci/applications/luci-app-homeproxy compile
 ```
 
@@ -745,13 +745,13 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C package/libs/udebug compile
  make[2] -C feeds/luci/libs/rpcd-mod-luci compile
  make[2] -C package/system/ubox compile
- make[2] -C package/system/fstools compile
  make[2] -C feeds/luci/modules/luci-base compile
+ make[2] -C package/system/fstools compile
  make[2] -C package/system/procd compile
  make[2] -C package/system/hardware-support compile
  make[2] -C package/kernel/linux compile
- make[2] -C package/network/utils/fullconenat-nft compile
  make[2] -C package/network/utils/nftables compile
+ make[2] -C package/network/utils/fullconenat-nft compile
  make[2] -C package/network/utils/iptables compile
  make[2] -C package/network/utils/iproute2 compile
  make[2] -C feeds/nikki/mihomo-meta compile
@@ -762,20 +762,20 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
 
 ## log-luci-app-openclash.txt 尾部 30 行
 ```
+ make[2] -C package/network/services/odhcpd compile
+ make[2] -C package/utils/mtd-utils compile
+ make[2] -C package/libs/libbpf compile
+ make[2] -C package/utils/ucode compile
  make[2] -C package/network/utils/iwinfo compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-html compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-lua compile
- make[2] -C package/libs/readline compile
- make[2] -C feeds/packages/libs/gnutls compile
- make[2] -C package/libs/udebug compile
- make[2] -C package/utils/mtd-utils compile
- make[2] -C package/libs/libbpf compile
- make[2] -C feeds/luci/contrib/package/lucihttp compile
- make[2] -C package/system/rpcd compile
- make[2] -C feeds/luci/libs/luci-lib-base compile
  make[2] -C feeds/packages/utils/bash compile
  make[2] -C feeds/packages/net/curl compile
  make[2] -C feeds/packages/lang/ruby host-compile
+ make[2] -C package/libs/udebug compile
+ make[2] -C feeds/luci/contrib/package/lucihttp compile
+ make[2] -C package/system/rpcd compile
+ make[2] -C feeds/luci/libs/luci-lib-base compile
  make[2] -C package/system/ubox compile
  make[2] -C feeds/luci/libs/rpcd-mod-luci compile
  make[2] -C package/system/fstools compile
@@ -821,8 +821,8 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C feeds/luci/modules/luci-compat compile
  make[2] -C package/kernel/linux compile
  make[2] -C package/network/utils/iptables compile
- make[2] -C package/network/utils/iproute2 compile
  make[2] -C feeds/packages/libs/gnutls compile
+ make[2] -C package/network/utils/iproute2 compile
  make[2] -C feeds/packages/net/curl compile
  make[2] -C feeds/packages/net/sing-box compile
  make[2] -C feeds/luci/applications/luci-app-passwall compile
@@ -841,10 +841,10 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C feeds/packages/net/curl compile
  make[2] -C feeds/packages/net/geoview compile
  make[2] -C package/libs/udebug compile
- make[2] -C package/libs/libbpf compile
  make[2] -C package/utils/mtd-utils compile
- make[2] -C package/system/rpcd compile
+ make[2] -C package/libs/libbpf compile
  make[2] -C feeds/luci/contrib/package/lucihttp compile
+ make[2] -C package/system/rpcd compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-html compile
  make[2] -C feeds/luci/libs/luci-lib-base compile
  make[2] -C feeds/luci/contrib/package/ucode-mod-lua compile
@@ -854,10 +854,10 @@ make[2]: Leaving directory '/tmp/pw/scripts/config'
  make[2] -C feeds/luci/modules/luci-base compile
  make[2] -C package/system/procd compile
  make[2] -C package/system/hardware-support compile
+ make[2] -C feeds/luci/modules/luci-lua-runtime compile
+ make[2] -C feeds/luci/modules/luci-compat compile
  make[2] -C package/kernel/linux compile
  make[2] -C package/network/utils/iptables compile
  make[2] -C package/network/utils/iproute2 compile
- make[2] -C feeds/luci/modules/luci-lua-runtime compile
- make[2] -C feeds/luci/modules/luci-compat compile
  make[2] -C feeds/passwall2/luci-app-passwall2 compile
 ```
