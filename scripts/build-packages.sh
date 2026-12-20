@@ -47,7 +47,7 @@ chmod +x /tmp/pw/merge-bundle.sh
 PANEL_DIRS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-homeproxy"
 I18N="luci-i18n-passwall-zh-cn luci-i18n-passwall2-zh-cn luci-i18n-nikki-zh-cn luci-i18n-homeproxy-zh-cn"
 CORES="xray-core sing-box mihomo nikki"
-KMODS="${KMODS_OVERRIDE:-kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-dummy}"
+KMODS="${KMODS_OVERRIDE:-kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-netlink-diag kmod-dummy}"
 BUNDLES="passwall passwall2 openclash nikki homeproxy"
 declare -A BPK
 
