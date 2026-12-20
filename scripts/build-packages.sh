@@ -98,8 +98,8 @@ find_tgt() {
   return 1
 }
 
-# ---------- 1. 生成六个整合包元包（内联模板，确保扫描器认得） ----------
-echo "=== 生成六个整合包元包"
+# ---------- 1. 生成五个整合包元包（内联模板，确保扫描器认得） ----------
+echo "=== 生成五个整合包元包"
 TMPL="$GITHUB_WORKSPACE/scripts/bundle.Makefile.template"
 [ -f "$TMPL" ] || { echo "::error::找不到 $TMPL"; exit 1; }
 # 系统级依赖：an758x/ZWRT 用全家桶；RTL9617C / G100S 线经 SYS_DEPS_OVERRIDE 传裁剪版。
@@ -143,7 +143,7 @@ done
 AUX="$(echo $AUX | tr ' ' '\n' | sort -u)"
 
 # ---------- 2. 裁 .config ----------
-echo "=== 裁剪 .config（只留六个面板的依赖闭包）"
+echo "=== 裁剪 .config（只留五个面板的依赖闭包）"
 cp .config .config.full.bak
 BEFORE=$(grep -c '^CONFIG_PACKAGE_.*=y' .config.full.bak)
 grep -v '^CONFIG_PACKAGE_' .config | grep -v '^# CONFIG_PACKAGE_' > .config.pruned
