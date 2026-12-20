@@ -1,14 +1,14 @@
-name: "[ORIG] Build G100S FCM 6 proxy LuCI packages"
+name: "[ORIG] Build G100S FCM 5 proxy LuCI packages"
 
 # G100S FCM 镜像线（destan19/zwrt-g100s-fcm，ZX279133 / MT7993）代理面板包编译。
 # - 基座: destan19/zwrt-g100s-fcm（zwrt-fcm-25.12：Heroicus 纯净基线 + FanchmWrt patch，
 #   ImmortalWrt 25.12.1 / Linux 7.3.7，与本仓库 g100s-fcm 固件同源）
-# - 插件 feed: 原作者上游（PassWall / PassWall2 / OpenClash / Nikki / SSR-Plus 等，见 PLUGIN_FEEDS）
+# - 插件 feed: 原作者上游（PassWall / PassWall2 / OpenClash / Nikki，见 PLUGIN_FEEDS）
 # - 每 6 小时巡检「基座 HEAD + 原作者上游 feed HEAD」组合指纹：任一变化才编，指纹相同跳过；
 #   上游不可达回退本线快照续编
 # - Release 附基座树 + 原作者上游 feed 源码快照，防作者删库后无法续编
 # - 固件自带 kmod-npu-tun（替代 kmod-tun），本线 KMODS/SYS_DEPS 相应去掉 tun
-# - 只编六个面板及依赖；不签名（设备上 apk add --allow-untrusted）
+# - 只编五个面板及依赖；不签名（设备上 apk add --allow-untrusted）
 
 on:
   workflow_dispatch:
@@ -40,7 +40,7 @@ env:
   FW_TAG_PREFIX: proxy-orig-g100s-fcm-
   SRC_ASSET: g100s-fcm-orig-src.tar.gz
   BASE_KEY: fcm_sha
-  PLUGIN_FEEDS: 'passwall|https://github.com/Openwrt-Passwall/openwrt-passwall.git|main;passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git|main;passwallpkgs|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git|main;openclash|https://github.com/vernesong/OpenClash.git|master;nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|main;ssrplus|https://github.com/maxlicheng/luci-app-ssr-plus.git|master'
+  PLUGIN_FEEDS: 'passwall|https://github.com/Openwrt-Passwall/openwrt-passwall.git|main;passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git|main;passwallpkgs|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git|main;openclash|https://github.com/vernesong/OpenClash.git|master;nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|main'
 
 jobs:
   check-upstream:
@@ -206,17 +206,12 @@ jobs:
           src-git passwallpkgs https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git^main
           src-git openclash https://github.com/vernesong/OpenClash.git^master
           src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git^main
-          src-git ssrplus https://github.com/maxlicheng/luci-app-ssr-plus.git^master
           FEEDS
           ./scripts/feeds update -a
           ./scripts/feeds install -a
-          # SSR-Plus 上游是根目录单包布局，feed 注册不到时直接放进 package/ 由主树编译
-          if ! find package/feeds -maxdepth 2 -type d -name luci-app-ssr-plus 2>/dev/null | grep -q .; then
-            [ -d package/luci-app-ssr-plus ] || git clone --depth 1 https://github.com/maxlicheng/luci-app-ssr-plus.git package/luci-app-ssr-plus
-          fi
           echo "=== 关键包落地检查 ==="
           for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki \
-                   luci-app-ssr-plus luci-app-homeproxy xray-core sing-box mihomo; do
+                   luci-app-homeproxy xray-core sing-box mihomo; do
             find package/feeds -maxdepth 2 -type d -name "$p" 2>/dev/null | head -1 || echo "  MISSING $p"
           done
 
@@ -297,7 +292,7 @@ jobs:
           echo "kv=$KV" >> "$GITHUB_OUTPUT"
           echo "解析到内核版本: $KV"
 
-      - name: Build proxy packages (6 bundles)
+      - name: Build proxy packages (5 bundles)
         run: bash "$GITHUB_WORKSPACE/scripts/build-packages-fcm.sh"
 
       - name: Verify bundles
@@ -306,7 +301,7 @@ jobs:
           ls -lh "$OUT/bundle" 2>/dev/null || true
           n=$(ls "$OUT/bundle"/*.apk 2>/dev/null | wc -l)
           echo "整合包数量: $n"
-          [ "$n" -eq 6 ] || echo "::warning::期望 6 个整合包，实际 $n 个；见 failed.txt"
+          [ "$n" -eq 5 ] || echo "::warning::期望 5 个整合包，实际 $n 个；见 failed.txt"
 
       - name: Upload artifact
         if: always()
@@ -334,6 +329,11 @@ jobs:
             [ -f "$f" ] || continue
             cp "$f" "final-release/$(basename "$f")"
           done
+          for f in all-artifacts/proxy-orig-g100s-fcm/apk/kmod-*.apk; do
+            [ -f "$f" ] || continue
+            cp "$f" "final-release/$(basename "$f")"
+          done
+          echo "kmod 侧载包: $(ls final-release/kmod-*.apk 2>/dev/null | wc -l)"
           [ -f all-artifacts/proxy-orig-g100s-fcm/failed.txt ] && cp all-artifacts/proxy-orig-g100s-fcm/failed.txt /tmp/failed.txt || true
           [ -f all-artifacts/proxy-orig-g100s-fcm/diag/failed.txt ] && cp all-artifacts/proxy-orig-g100s-fcm/diag/failed.txt /tmp/failed.txt || true
           echo "整合包数量: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)"
@@ -365,14 +365,15 @@ jobs:
           NOTES=/tmp/notes.md
           {
             echo "G100S FCM 代理面板整合包（apk / aarch64_cortex-a53 / 内核 ${KV}）"
-            echo "源码: destan19/zwrt-g100s-fcm @ ${{ needs.check-upstream.outputs.upstream_short_sha }}（ImmortalWrt 25.12.1 / Linux 7.3.7 / zte-zx279133）；插件 feed: 原作者上游仓库（PassWall / OpenClash / Nikki / SSR-Plus 等）。"
+            echo "源码: destan19/zwrt-g100s-fcm @ ${{ needs.check-upstream.outputs.upstream_short_sha }}（ImmortalWrt 25.12.1 / Linux 7.3.7 / zte-zx279133）；插件 feed: 原作者上游仓库（PassWall / OpenClash / Nikki 等）。"
             echo "适配: FCM G100S-17N3（ZX279133 / MT7993，Heroicus 纯净基线 + FanchmWrt patch）。"
-            echo "整合包: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)（只放整合包，不提供散包）"
+            echo "整合包: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)（整合包 + 匹配内核的 kmod 侧载包）"
             echo "源码快照: $SRC_ASSET（基座树 + 原作者上游 feed 浅克隆，防删库续编）。"
-            echo "固件自带 kmod-npu-tun（替代 kmod-tun）；其余内核模块由设备固件源提供。"
+            echo "固件自带 kmod-npu-tun（替代 kmod-tun）；其余 kmod 见 release 侧载包。"
             echo
             printf '%s\n' "$BODY_LINES"
             echo
+            echo "kmod-*.apk 是匹配本内核的内核模块侧载包；面板提示缺少 kmod-* 时先装对应 kmod，再装面板包。"
             echo "手动安装（先传到设备 /tmp，不签名，用 --allow-untrusted）："
             echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
             echo "同一时间只开一个面板。装完建议 reboot 一次。"
@@ -382,7 +383,7 @@ jobs:
           } > "$NOTES"
 
           FILES=()
-          for f in final-release/*; do [ -s "$f" ] && FILES+=("$f"); done
+          for f in $(find final-release -type f -size +0c); do [ -s "$f" ] && FILES+=("$f"); done
           [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有可发布的产物"; exit 1; }
           echo "发布 ${#FILES[@]} 个产物到 $TAG"
 
@@ -393,7 +394,7 @@ jobs:
             gh release create "$TAG" "${FILES[@]}" --title "代理面板 G100S FCM / 内核 ${KV}" --notes-file "$NOTES" --latest --repo "$GH_REPO"
           fi
           gh api --paginate "repos/$GH_REPO/releases/tags/$TAG" \
-            --jq '.assets[]? | select((.name | startswith("proxy-bundle-") | not) and (.name | endswith("-src.tar.gz") | not)) | .id' 2>/dev/null \
+            --jq '.assets[]? | select((.name | startswith("proxy-bundle-") | not) and (.name | endswith("-src.tar.gz") | not) and (.name | startswith("kmod-") | not)) | .id' 2>/dev/null \
           | while read -r aid; do
               [ -n "$aid" ] && gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid" >/dev/null 2>&1 || true
             done || true
