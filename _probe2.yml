@@ -1,0 +1,15 @@
+name: probe
+
+on:
+  push:
+    paths: ["_probe2.yml"]
+
+run: |
+  for k in A B; do
+    sed -i "s|^# *${k} is not set|${k}=y|" .config
+    KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1;s=$2;gsub(/[ \t]/,"",v);gsub(/[ \t]/,"",s);printf "%s%s",v,s;exit}' "$f")
+    echo "  + ${name} ($url@${ref:-HEAD})"
+  done
+  FILES=()
+  for f in $(find final-release -type f -size +0c); do [ -s "$f" ] && FILES+=("$f"); done
+  echo "${#FILES[@]}"
