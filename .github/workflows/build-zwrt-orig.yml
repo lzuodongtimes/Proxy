@@ -1,4 +1,4 @@
-name: "[ORIG] Build ZWRT 6 proxy LuCI packages"
+name: "[ORIG] Build ZWRT 5 proxy LuCI packages"
 
 # ZWRT 线（fxfall/ZWRT，zte-zx279133）代理面板包编译。
 # - 基座: fxfall/ZWRT（ImmortalWrt 25.12 基线 / zte-zx279133）
