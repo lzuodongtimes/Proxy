@@ -2,10 +2,10 @@ name: "[ORIG] Build proxy LuCI packages for airoha-an758x"
 
 # Airoha an758x 线（pbs05/ponwrt，an7581 / an7583 通用）代理面板包编译。
 # - 基座: pbs05/ponwrt（an7581/an7583，aarch64_cortex-a53）
-# - 插件 feed: 原作者上游（PassWall / PassWall2 / OpenClash / Nikki / SSR-Plus 等，见 PLUGIN_FEEDS）
+# - 插件 feed: 原作者上游（PassWall / PassWall2 / OpenClash / Nikki，见 PLUGIN_FEEDS）
 # - 每 6 小时巡检「基座 HEAD + 原作者上游 feed HEAD」组合指纹：任一变化才编，指纹相同跳过
 # - Release 附基座树 + 原作者上游 feed 源码快照，防作者删库后无法续编
-# - 只编六个面板整合包；散包/证书/README/索引仅进 workflow artifact，不上 Release
+# - 只编五个面板整合包；散包/证书/README/索引仅进 workflow artifact，不上 Release
 
 on:
   workflow_dispatch:
@@ -46,7 +46,7 @@ env:
   FW_TAG_PREFIX: proxy-orig-an758x-
   SRC_ASSET: an758x-orig-src.tar.gz
   BASE_KEY: ponwrt_sha
-  PLUGIN_FEEDS: 'passwall|https://github.com/Openwrt-Passwall/openwrt-passwall.git|main;passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git|main;passwallpkgs|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git|main;openclash|https://github.com/vernesong/OpenClash.git|master;nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|main;ssrplus|https://github.com/maxlicheng/luci-app-ssr-plus.git|master'
+  PLUGIN_FEEDS: 'passwall|https://github.com/Openwrt-Passwall/openwrt-passwall.git|main;passwall2|https://github.com/Openwrt-Passwall/openwrt-passwall2.git|main;passwallpkgs|https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git|main;openclash|https://github.com/vernesong/OpenClash.git|master;nikki|https://github.com/nikkinikki-org/OpenWrt-nikki.git|main'
 
 jobs:
   check-upstream:
@@ -204,18 +204,13 @@ jobs:
             "src-git passwall2 https://github.com/Openwrt-Passwall/openwrt-passwall2.git^main" \
             "src-git passwallpkgs https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git^main" \
             "src-git openclash https://github.com/vernesong/OpenClash.git^master" \
-            "src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git^main" \
-            "src-git ssrplus https://github.com/maxlicheng/luci-app-ssr-plus.git^master"; do
+            "src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git^main"; do
             grep -qF "$line" feeds.conf.default || echo "$line" >> feeds.conf.default
           done
           ./scripts/feeds update -a
           ./scripts/feeds install -a
-          # SSR-Plus 上游是根目录单包布局，feed 注册不到时直接放进 package/ 由主树编译
-          if ! find package/feeds -maxdepth 2 -type d -name luci-app-ssr-plus 2>/dev/null | grep -q .; then
-            [ -d package/luci-app-ssr-plus ] || git clone --depth 1 https://github.com/maxlicheng/luci-app-ssr-plus.git package/luci-app-ssr-plus
-          fi
           echo "--- 关键包是否落地"
-          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-ssr-plus luci-app-homeproxy xray-core sing-box mihomo; do
+          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-homeproxy xray-core sing-box mihomo; do
             ls -d package/feeds/*/"$p" 2>/dev/null | head -1 || echo "  MISSING $p"
           done
 
@@ -234,7 +229,7 @@ jobs:
           sed -i 's|^# CONFIG_LUCI_LANG_zh_Hans is not set|CONFIG_LUCI_LANG_zh_Hans=y|' .config
           grep -q '^CONFIG_LUCI_LANG_zh_Hans=y' .config || echo 'CONFIG_LUCI_LANG_zh_Hans=y' >> .config
 
-          for p in luci-app-passwall luci-i18n-passwall-zh-cn luci-app-passwall2 luci-i18n-passwall2-zh-cn luci-app-openclash luci-i18n-openclash-zh-cn luci-app-nikki luci-i18n-nikki-zh-cn luci-app-ssr-plus luci-i18n-ssr-plus-zh-cn luci-app-homeproxy luci-i18n-homeproxy-zh-cn nikki mihomo sing-box xray-core ; do
+          for p in luci-app-passwall luci-i18n-passwall-zh-cn luci-app-passwall2 luci-i18n-passwall2-zh-cn luci-app-openclash luci-i18n-openclash-zh-cn luci-app-nikki luci-i18n-nikki-zh-cn luci-app-homeproxy luci-i18n-homeproxy-zh-cn nikki mihomo sing-box xray-core ; do
             enable "$p"
           done
 
@@ -245,7 +240,7 @@ jobs:
 
           make defconfig
           echo "=== 实际落进 .config 的"
-          grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|ssr-plus|homeproxy)|nikki|mihomo|sing-box|xray-core)" .config || true
+          grep -E "^CONFIG_PACKAGE_(luci-app-(passwall|passwall2|openclash|nikki|homeproxy)|nikki|mihomo|sing-box|xray-core)" .config || true
           grep -E "^CONFIG_PACKAGE_luci-i18n-.*-zh-cn=y" .config || echo "  (无中文包)"
           grep -E "^CONFIG_(TARGET_(BOARD|ARCH_PACKAGES)|USE_APK|SIGN_EACH_PACKAGE|SIGNED_PACKAGES)" .config
 
@@ -331,8 +326,9 @@ jobs:
         run: |
           cd /tmp/pw
           OUT=/tmp/out/proxy-apks
-          rm -rf "$OUT/apk"; mkdir -p "$OUT/apk"
+          mkdir -p "$OUT/apk"
           find bin/packages -name '*.apk' -not -name 'proxy-bundle-*' -exec cp -n {} "$OUT/apk/" \;
+          find bin/targets -name 'kmod-*.apk' -exec cp -n {} "$OUT/apk/" \;
           echo "收集到 $(ls "$OUT/apk" | wc -l) 个散包，$(ls "$OUT/bundle" 2>/dev/null | wc -l) 个整合包"
 
           if [ -f public-key.pem ]; then
@@ -342,7 +338,7 @@ jobs:
             echo "::warning::构建树里没有 public-key.pem，包可能未签名"
           fi
 
-          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-ssr-plus luci-app-homeproxy ; do
+          for p in luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nikki luci-app-homeproxy ; do
             ls "$OUT/apk" | grep -qE "^${p}[-_]" && echo "  OK $p" || echo "::warning::缺少 $p 的 apk"
           done
 
@@ -422,7 +418,6 @@ jobs:
           | proxy-bundle-passwall2 | PassWall2 + 中文 + 上述核心 |
           | proxy-bundle-openclash | OpenClash + 中文 + mihomo |
           | proxy-bundle-nikki | Nikki + 中文 + nikki/mihomo |
-          | proxy-bundle-ssr-plus | SSR Plus+ + 中文 + xray-core/ssr 等 |
           | proxy-bundle-homeproxy | HomeProxy + 中文 + sing-box |
 
           ## 先装签名公钥（只需一次）
@@ -545,6 +540,11 @@ jobs:
             [ -f "$f" ] || continue
             cp "$f" "final-release/$(basename "$f")"
           done
+          for f in all-artifacts/proxy-orig-an758x/apk/kmod-*.apk; do
+            [ -f "$f" ] || continue
+            cp "$f" "final-release/$(basename "$f")"
+          done
+          echo "kmod 侧载包: $(ls final-release/kmod-*.apk 2>/dev/null | wc -l)"
           [ -f all-artifacts/proxy-orig-an758x/build-info.txt ] && cp all-artifacts/proxy-orig-an758x/build-info.txt /tmp/build-info.txt || true
           [ -f all-artifacts/proxy-orig-an758x/failed.txt ] && cp all-artifacts/proxy-orig-an758x/failed.txt /tmp/failed.txt || true
           [ -f all-artifacts/proxy-orig-an758x/diag/failed.txt ] && cp all-artifacts/proxy-orig-an758x/diag/failed.txt /tmp/failed.txt || true
@@ -577,13 +577,14 @@ jobs:
           NOTES=/tmp/notes.md
           {
             echo "Airoha an758x 代理面板整合包（apk / aarch64_cortex-a53 / 内核 ${KV}）"
-            echo "源码: pbs05/ponwrt @ ${{ needs.check-upstream.outputs.upstream_short_sha }}；插件 feed: 原作者上游仓库（PassWall / OpenClash / Nikki / SSR-Plus 等）。"
-            echo "整合包: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)（本 release 只放整合包，不提供散包）"
+            echo "源码: pbs05/ponwrt @ ${{ needs.check-upstream.outputs.upstream_short_sha }}；插件 feed: 原作者上游仓库（PassWall / OpenClash / Nikki 等）。"
+            echo "整合包: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)（整合包 + 匹配内核的 kmod 侧载包）"
             echo "源码快照: $SRC_ASSET（基座树 + 原作者上游 feed 浅克隆，防删库续编）。"
-            echo "通用包：an7581 / an7583 都能装；内核模块由设备固件源提供。"
+            echo "通用包：an7581 / an7583 都能装；设备固件未自带的 kmod-* 见 release 侧载包。"
             echo
             printf '%s\n' "$BODY_LINES"
             echo
+            echo "kmod-*.apk 是匹配本内核的内核模块侧载包；面板提示缺少 kmod-* 时先装对应 kmod，再装面板包。"
             echo "手动安装（先把 apk 传到设备 /tmp 目录，不装证书公钥）："
             echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
             echo "同一时间只能开一个面板；内核须与上面 build-info 一致。"
@@ -593,7 +594,7 @@ jobs:
           } > "$NOTES"
 
           FILES=()
-          for f in final-release/*; do [ -s "$f" ] && FILES+=("$f"); done
+          for f in $(find final-release -type f -size +0c); do [ -s "$f" ] && FILES+=("$f"); done
           [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有可发布的产物"; exit 1; }
           echo "发布 ${#FILES[@]} 个产物到 $TAG"
 
@@ -605,7 +606,7 @@ jobs:
           fi
 
           gh api --paginate "repos/$GH_REPO/releases/tags/$TAG" \
-            --jq '.assets[]? | select((.name | startswith("proxy-bundle-") | not) and (.name | endswith("-src.tar.gz") | not)) | .id' 2>/dev/null \
+            --jq '.assets[]? | select((.name | startswith("proxy-bundle-") | not) and (.name | endswith("-src.tar.gz") | not) and (.name | startswith("kmod-") | not)) | .id' 2>/dev/null \
           | while read -r aid; do
               [ -n "$aid" ] && gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid" >/dev/null 2>&1 || true
             done || true
