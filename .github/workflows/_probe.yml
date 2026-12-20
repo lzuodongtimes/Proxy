@@ -1,0 +1,3 @@
+probe line one
+line two with "double quotes" and backslash \x\y
+line three 'single' ok
