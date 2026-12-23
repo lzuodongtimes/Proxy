@@ -48,8 +48,33 @@ PANEL_DIRS="luci-app-passwall luci-app-passwall2 luci-app-openclash luci-app-nik
 I18N="luci-i18n-passwall-zh-cn luci-i18n-passwall2-zh-cn luci-i18n-nikki-zh-cn luci-i18n-homeproxy-zh-cn"
 CORES="xray-core sing-box mihomo nikki"
 KMODS="${KMODS_OVERRIDE:-kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-netlink-diag kmod-dummy}"
+# 单文件安装策略：bundle 不再把 kmod-* 写成会让 apk 去在线源求解的硬依赖（派生内核没有
+# 匹配的 kmod 源，设备上直接报 kmod-xxx (no such package)），而是把匹配本线内核的 .ko
+# 内嵌进包内私有目录 /usr/lib/proxy-kmod，postinst 按运行内核释放到 /lib/modules 并 depmod。
+# KMOD_DROP：该线固件自带/用别的模块替代、不应内嵌也不应声明的 kmod（G100S 用 npu-tun 替代 tun）。
+KMOD_DROP="${KMOD_DROP:-}"
+KMOD_EXTRA="${KMOD_EXTRA:-}"
 BUNDLES="passwall passwall2 openclash nikki homeproxy"
-declare -A BPK
+declare -A BPK KEMBED
+
+# 从 tmp/.packageinfo 递归求 kmod 依赖闭包（只展开 kmod-*；kernel 与用户态包不递归）。
+# 用法：kmod_closure "kmod-a kmod-b" -> 去重排序后的 kmod 名单。
+kmod_closure() {
+  local frontier="$1" seen="" k line d nf
+  while [ -n "$frontier" ]; do
+    nf=""
+    for k in $frontier; do
+      case " $seen " in *" $k "*) continue ;; esac
+      seen="$seen $k"
+      line=$(awk -v p="$k" '$1=="Package:"{hit=($2==p)} hit&&$1=="Depends:"{sub(/^Depends: /,"");print;exit}' tmp/.packageinfo 2>/dev/null)
+      for d in $(printf '%s' "$line" | tr ',' '\n' | grep -oE 'kmod-[a-z0-9][a-z0-9-]*' | sort -u); do
+        case " $seen $nf " in *" $d "*) ;; *) nf="$nf $d" ;; esac
+      done
+    done
+    frontier="$nf"
+  done
+  printf '%s\n' "$seen" | tr ' ' '\n' | grep -E '^kmod-' | sort -u | tr '\n' ' '
+}
 
 # 包名别名：mihomo 由 nikki feed 的 mihomo-meta 提供（PROVIDES:=mihomo），
 # 编译/查找/校验时按别名兜底，避免 defconfig 选不中、合并找不到产物目录。
@@ -114,19 +139,47 @@ gen() {
   extra=$(awk -v pkgs="$pkgs" 'BEGIN{n=split(pkgs,a," ");for(i=1;i<=n;i++)want[a[i]]=1} /^Package: /{p=$2} /^Depends: /{if(want[p]){s=$0;sub(/^Depends: /,"",s);print s}}' tmp/.packageinfo 2>/dev/null | tr ' ' '\n' | grep -E '^\+?[a-zA-Z0-9][a-zA-Z0-9._-]*$' | sort -u)
   for m in $pkgs; do extra=$(printf '%s\n' "$extra" | grep -vx "+$m" | grep -vx "$m"); done
   extra=$(printf '%s\n' "$extra" | grep -v '^$' | tr '\n' ' ')
+  # 把 kmod 硬依赖从在线 Depends 中拆出：派生内核的 kmod 不在设备公开源，
+  # 保留成 Depends 会让单个 bundle apk add 直接失败（no such package）。
+  # 这些模块改为内嵌（见第 4 步收集 + 模板 postinst 释放）。
+  local kdeps udeps klist
+  kdeps=$(printf '%s\n' "$extra" | tr ' ' '\n' \
+          | grep -oE '^[+]?kmod-[a-z0-9][a-z0-9-]*$' | sed 's/^+//' | sort -u)
+  udeps=$(printf '%s\n' "$extra" | tr ' ' '\n' \
+          | grep -vE '^[+]?kmod-' | grep -v '^$' | sort -u | tr '\n' ' ')
+  for d in $KMOD_DROP; do
+    [ -n "$d" ] || continue
+    kdeps=$(printf '%s\n' "$kdeps" | grep -vx "$d")
+  done
+  # 内嵌闭包：面板直接 kmod 的递归 kmod 依赖 + 本线选中编译的 KMODS + 额外项，
+  # 再剔除该线明确不适用的模块（如 G100S 的 kmod-tun）。
+  klist="$kdeps"
+  for d in $KMODS $KMOD_EXTRA; do
+    [ -n "$d" ] || continue
+    case " $KMOD_DROP " in *" $d "*) continue ;; esac
+    klist="$klist $d"
+  done
+  local allk
+  allk=$( { kmod_closure "$klist"; printf '%s\n' "$klist"; } \
+          | tr ' ' '\n' | grep -E '^kmod-' | sort -u)
+  for d in $KMOD_DROP; do
+    [ -n "$d" ] || continue
+    allk=$(printf '%s\n' "$allk" | grep -vx "$d")
+  done
+  KEMBED["$name"]=$(printf '%s\n' "$allk" | sed '/^$/d' | tr '\n' ' ')
+
   mkdir -p "$d"
   {
     echo "BUNDLE_NAME:=proxy-bundle-$name"
     echo "BUNDLE_TITLE:=$title"
-    # 依赖只取「被合并包自身 Depends 的并集」：每个面板只声明自己真正需要的系统包。
-    # 旧版把全局 SYS_DEPS 塞进每个整合包，导致 HomeProxy/Nikki/PassWall 也被要求
-    # 安装 OpenClash 专用的 ruby / ruby-yaml / sqlite3-cli 等，装到精简固件上必挂。
-    echo "BUNDLE_DEPENDS:=$extra"
+    # 在线 Depends 只保留用户态包（由设备自身 apk 源提供）；kmod 已改为包内释放。
+    echo "BUNDLE_DEPENDS:=$udeps"
     echo "BUNDLE_PKGS:=$pkgs"
     cat "$TMPL"
   } > "$d/Makefile"
-  echo "  $name：额外并入依赖 $(echo $extra | wc -w) 个"
-  echo "  $name 运行时依赖: $(printf '%s' "$extra" | tr '\n' ' ')"
+  echo "  $name：用户态依赖 $(printf '%s' "$udeps" | wc -w) 个，内嵌 kmod $(printf '%s' "${KEMBED[$name]}" | wc -w) 个"
+  echo "  $name 在线依赖: $(printf '%s' "$udeps" | tr '\n' ' ')"
+  echo "  $name 内嵌kmod: ${KEMBED[$name]}"
 }
 gen passwall  "PassWall 整合包（含核心与中文）"   "luci-app-passwall luci-i18n-passwall-zh-cn xray-core sing-box libcronet chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy smartdns v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
 gen passwall2 "PassWall2 整合包（含核心与中文）"  "luci-app-passwall2 luci-i18n-passwall2-zh-cn xray-core sing-box libcronet chinadns-ng dns2socks microsocks simple-obfs-client ipt2socks haproxy v2ray-plugin v2ray-geoip v2ray-geosite geoview dns2tcp tcping lyaml"
@@ -200,6 +253,26 @@ for n in $BUNDLES; do
     echo "  补编 $d"
     run_make "dep-$ad" 1800 "/tmp/log-dep-$ad.txt" "$tgt/compile" || echo "$d (dep compile failed)" >> /tmp/failed.txt
   done
+  # 内嵌匹配本线内核的 .ko（实现“单个 apk 装完”的关键）。OpenWrt 打包前 IDIR 布局为
+  # build_dir/.../ipkg-<arch>/kmod-<名>/lib/modules/<KV>/**.ko（与坑 #6 同一布局）。
+  # 存成 .ko.dat 私有数据，避免构建系统按内核模块自动补依赖/strip；设备端 postinst 再释放。
+  EMBED="kmod-embed/proxy-bundle-$n"
+  rm -rf "$EMBED"; mkdir -p "$EMBED"
+  find build_dir -type f -name '*.ko' -path '*ipkg*' 2>/dev/null > /tmp/all-ko.txt || true
+  emb=0; missk=""
+  for k in ${KEMBED[$n]}; do
+    kos=$(grep -E "/$k/.*\.ko$" /tmp/all-ko.txt 2>/dev/null || true)
+    if [ -n "$kos" ]; then
+      for ko in $kos; do
+        b=$(basename "$ko")
+        if [ ! -e "$EMBED/$b.dat" ] && cp "$ko" "$EMBED/$b.dat" 2>/dev/null; then emb=$((emb+1)); fi
+      done
+    else
+      missk="$missk $k"
+    fi
+  done
+  echo "  [$n] 内嵌模块文件 $emb 个；未找到独立 .ko 的 kmod（若内核内置则正常）:$missk"
+  { echo "panel=$n"; echo "embed_dat=$emb"; echo "missing_idir:$missk"; } > "$DIAG/kmod-embed-$n.txt" 2>/dev/null || true
   run_make "bundle-$n" 3000 "/tmp/log-bundle-$n.txt" V=s -j1 "package/proxy-bundle-$n/compile" || echo "bundle-$n (failed)" >> /tmp/failed.txt
   f=$(find bin/packages bin/targets -name "proxy-bundle-$n-*.apk" 2>/dev/null | head -1)
   if [ -n "$f" ]; then
@@ -217,7 +290,7 @@ for p in $PANEL_DIRS $I18N $CORES $KMODS; do
   if find bin/packages bin/targets -name "$ap-*.apk" 2>/dev/null | grep -q .; then echo "  OK $p"; else echo "  缺 $p"; echo "$p (missing)" >> /tmp/failed.txt; fi
 done
 
-# kmod 的 apk 在 bin/targets 下，统一收进散包目录，供设备补装系统依赖
+# kmod 的 apk 在 bin/targets 下，统一收进散包目录，供需要时取（单包已内嵌，不再依赖设备在线 kmod 源）。
 find bin/targets -name '*.apk' -exec cp -n {} "$OUT/apk/" \; 2>/dev/null || true
 
 echo "=== 整合包清单"
