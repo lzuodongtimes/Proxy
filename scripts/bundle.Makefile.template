@@ -1,36 +1,28 @@
-# 通用“面板整合包”模板：把多个已编译包的文件并进单个 apk。
+# 通用“面板整合包”模板：把多个已编译包的文件并进单个 apk，并内嵌匹配内核的 kmod。
 #
-# 用法：在 package/<目录>/Makefile 里定义下面四个变量后，把本文件内容直接内联进去。
+# 用法：在 package/<目录>/Makefile 里定义下面变量后，把本文件内容直接内联进去。
 #   不要只写一行 include：扫描器只 grep Makefile 文本里的 “call BuildPackage”，
 #   不展开 include，单独一行 include 永远不被认成包（报 No rule to make target）。
 #   BUNDLE_NAME     = proxy-bundle-passwall
 #   BUNDLE_TITLE    = PassWall 整合包（含核心与中文）
-#   BUNDLE_DEPENDS  = +luci-base +kmod-tun ...（只列系统级依赖，由设备源提供）
-#   BUNDLE_PKGS     = luci-app-passwall luci-i18n-passwall-zh-cn xray-core ...（要并进包里的已编译包）
+#   BUNDLE_DEPENDS  = 仅用户态依赖（kmod 已被 build-packages.sh 拆出并内嵌，勿再写 kmod-*）
+#   BUNDLE_PKGS     = luci-app-passwall ...（要并进包里的已编译包）
 #
-# 原理：同一构建树里，每个包编译后的文件在
+# kmod 内嵌：build-packages.sh 在编译前把本面板需要的 .ko 放到
+#   $(TOPDIR)/kmod-embed/$(BUNDLE_NAME)/*.ko.dat（改名 .dat 以避开内核模块自动依赖/strip）。
+# install 阶段拷到包内 /usr/lib/proxy-kmod/；设备安装时 postinst 按运行内核释放到
+# /lib/modules/<KV>/（已存在同名模块则不覆盖，避免与固件自带 kmod 包文件冲突），再 depmod。
+#
+# 合并原理：同一构建树里每个包编译后的文件在
 #   $(BUILD_DIR)/<包名>/ipkg-<架构>/<包名>/
-# 注意 ipkg-* 下面还有一层包名目录（include/package-pack.mk 的 IDIR_$(1)），
-# 直接拷 ipkg-*/ 会把包名目录整个嵌套进包根，所有路径全错——必须拷到 ipkg-*/<包名>/。
-# 本包本身不编任何代码，只在 install 阶段调用 merge-bundle.sh 把这些目录整棵拷进来，
-# 于是产出的 .apk 自带全部文件，装的时候不需要再拉我们自己的散包。
+# 必须拷到 ipkg-*/<包名>/ 这一层（IDIR 布局），直接拷 ipkg-*/ 会嵌套包名目录（坑 #6）。
 #
-# 【重要：为什么合并逻辑放进独立脚本】
-# 元包通过 $(eval $(call BuildPackage,...)) 生成，install 配方会经历两次 make 展开
-# （普通包只有一次）。旧版把 shell 循环写在配方里用 $$d / $$src：
-#   第一次展开 $$ -> $ 得到 $d；第二次 make 把 $d 当 make 变量展开成空；
-#   $$src -> $src -> $s(未定义,空)+"rc" = "rc"，于是 cp: cannot stat 'rc/.'，
-#   六个整合包全部编译失败。
-# 现在配方里只调用独立脚本，传的都是单 $ 的 make 变量（$(BUILD_DIR)/$(1)/$(BUNDLE_PKGS)，
-# 它们在配方级展开成不含 $ 的字面量，多次展开也稳定）；shell 变量 $d/$src 全在
-# 脚本文件内部，make 看不到、不会二次展开。
-# merge-bundle.sh 由 build-packages.sh 在编译前拷到 $(TOPDIR)/merge-bundle.sh。
+# 【为什么合并逻辑放进独立脚本】元包 install 配方经 BuildPackage 的 $(eval) 展开两次，
+# 配方内写 $$d 这类 shell 变量会被 make 二次吃掉；独立 merge-bundle.sh 内部变量不受影响。
+# postinst 里的 shell $ 变量同理必须写成 $$（define 块会被 make 展开）。
 #
-# 某个依赖没编出来时只跳过并告警，不整个包失败（保证面板本体能出包）；
-# 缺少了哪些会打进构建日志和 diag，不会静默。
-#
-# 注意：不设 PKGARCH:=all。包内是 aarch64 二进制，必须继承目标架构，
-# 否则会被当成 noarch 包装到不同架构的设备上。
+# 某个依赖没编出来时只跳过并告警，不整个包失败；缺料进构建日志和 diag，不静默。
+# 不设 PKGARCH:=all：包内是 aarch64 二进制，必须继承目标架构。
 
 include $(TOPDIR)/rules.mk
 
@@ -49,8 +41,28 @@ define Package/$(BUNDLE_NAME)
 endef
 
 define Package/$(BUNDLE_NAME)/install
-	$(INSTALL_DIR) $(1)
+	$(INSTALL_DIR) $(1)/usr/lib/proxy-kmod
+	$(CP) $(TOPDIR)/kmod-embed/$(BUNDLE_NAME)/. $(1)/usr/lib/proxy-kmod/ 2>/dev/null || true
 	sh $(TOPDIR)/merge-bundle.sh "$(1)" "$(BUILD_DIR)" $(BUNDLE_PKGS)
+endef
+
+define Package/$(BUNDLE_NAME)/postinst
+#!/bin/sh
+KV=$$(uname -r)
+SD=/usr/lib/proxy-kmod
+DD=/lib/modules/$$KV
+if [ -d "$$SD" ]; then
+	mkdir -p "$$DD"
+	for f in "$$SD"/*.ko.dat; do
+		[ -e "$$f" ] || continue
+		b=$$(basename "$$f" .dat)
+		if [ ! -e "$$DD/$$b" ]; then
+			cp "$$f" "$$DD/$$b" 2>/dev/null || true
+		fi
+	done
+	depmod -a "$$KV" 2>/dev/null || depmod -a 2>/dev/null || true
+fi
+exit 0
 endef
 
 define Build/Prepare
