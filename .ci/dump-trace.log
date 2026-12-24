@@ -1,0 +1,7 @@
+gh version 2.107.0 (2026-12-10)
+https://github.com/cli/cli/releases/tag/v2.107.0
+gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable. Example:
+  env:
+    GH_TOKEN: ${{ github.token }}
+ids:
+done
