@@ -1,0 +1,56 @@
+name: release 只留整合包 apk
+
+# 目的：release 里只保留「一个面板一个 apk」的整合包和源码快照，
+# 其余散装 kmod-*/面板/依赖 apk 一律删掉（kmod 已内嵌进整合包，不需要侧载）。
+
+on:
+  push:
+    paths:
+      - '.github/workflows/release-slim.yml'
+  workflow_run:
+    workflows:
+      - "[ORIG] Build proxy LuCI packages for airoha-an758x"
+      - "[ORIG] Build ZWRT 5 proxy LuCI packages"
+      - "[ORIG] Build RTL9617C 5 proxy LuCI packages"
+      - "[ORIG] Build G100S FerroOS 5 proxy LuCI packages"
+      - "[ORIG] Build G100S FCM 5 proxy LuCI packages"
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-slim
+  cancel-in-progress: false
+
+jobs:
+  slim:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 删除 proxy-orig-* release 里非整合包的资产
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          keep='^proxy-bundle-.*\.apk$|.*-src\.tar\.gz$'
+          tags=$(gh release list --repo "$GH_REPO" --limit 100 --json tagName -q '.[].tagName' | grep '^proxy-orig-' || true)
+          [ -n "$tags" ] || { echo "没有 proxy-orig-* release"; exit 0; }
+          for tag in $tags; do
+            names=$(gh release view "$tag" --repo "$GH_REPO" --json assets -q '.assets[].name' || true)
+            [ -n "$names" ] || { echo "[$tag] 没有资产"; continue; }
+            nb=0; del=0; fail=0
+            for n in $names; do
+              if echo "$n" | grep -Eq "$keep"; then nb=$((nb+1)); continue; fi
+              if gh release delete-asset "$tag" "$n" --repo "$GH_REPO" --yes >/dev/null 2>&1; then
+                del=$((del+1))
+              else
+                fail=$((fail+1)); echo "  删除失败: $n"
+              fi
+            done
+            echo "[$tag] 保留 $nb 个整合包/源码快照，删除 $del 个散包，失败 $fail"
+            if [ "$nb" -eq 0 ]; then
+              echo "::warning::[$tag] 这个 release 里一个整合包 apk 都没有（该轮构建失败），请按 release 说明里的“没编过的包”排查"
+            fi
+          done
