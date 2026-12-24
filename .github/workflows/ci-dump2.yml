@@ -19,6 +19,9 @@ jobs:
           fetch-depth: 1
       - name: 抓日志（带 trace，失败也提交）
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -x
           set +e
