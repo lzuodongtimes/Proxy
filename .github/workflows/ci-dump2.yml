@@ -1,0 +1,49 @@
+name: ci 日志抓取 v2
+
+on:
+  push:
+    paths:
+      - '.github/workflows/ci-dump2.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: 抓日志（带 trace，失败也提交）
+        continue-on-error: true
+        run: |
+          set -x
+          set +e
+          : > .ci/dump-trace.log
+          gh --version >> .ci/dump-trace.log 2>&1
+          gh api "/repos/$GH_REPO/actions/runs?per_page=40" --jq '.workflow_runs[] | select(.name|startswith("[ORIG]")) | select(.conclusion!=null) | "\(.id)|\(.conclusion)"' > /tmp/ids.txt 2>>.ci/dump-trace.log
+          echo "ids:" >> .ci/dump-trace.log
+          cat /tmp/ids.txt >> .ci/dump-trace.log 2>&1
+          sed -n '1,6p' /tmp/ids.txt > /tmp/ids6.txt
+          while IFS='|' read -r id concl; do
+            [ -n "$id" ] || continue
+            echo "===== run $id ($concl)" >> .ci/dump-trace.log
+            gh run view "$id" --log > "/tmp/r-$id.log" 2>>.ci/dump-trace.log
+            echo "log size: $(wc -c < "/tmp/r-$id.log" 2>/dev/null)" >> .ci/dump-trace.log
+            grep -a -E "失败尾部|\(failed\)|merge-bundle|ERROR: |missing dependencies|内嵌模块文件|No rule to make" "/tmp/r-$id.log" 2>/dev/null | tail -50 | cut -c1-500 >> .ci/dump-trace.log
+            rm -f "/tmp/r-$id.log"
+          done < /tmp/ids6.txt
+          echo "done" >> .ci/dump-trace.log
+          exit 0
+      - name: 提交 trace
+        if: always()
+        run: |
+          set +e
+          git config user.name "proxy-ci"
+          git config user.email "proxy-ci@users.noreply.github.com"
+          git add -A .ci
+          git commit -m "ci: 日志抓取 trace"
+          git push
