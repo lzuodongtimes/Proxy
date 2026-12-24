@@ -1,7 +1,102 @@
 gh version 2.107.0 (2026-12-10)
 https://github.com/cli/cli/releases/tag/v2.107.0
-gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable. Example:
-  env:
-    GH_TOKEN: ${{ github.token }}
 ids:
+51464445798|success
+51463624752|success
+51463378534|success
+51461474461|success
+51458830710|success
+51394288253|success
+51394288182|success
+51394288162|success
+51394288151|success
+51390190853|success
+51355686397|success
+51353523751|success
+51353233452|success
+51350965713|failure
+51348838874|success
+51267550534|success
+51266194653|success
+51265919131|success
+51264249957|success
+51262195184|success
+51199162972|success
+51198165818|success
+51197967704|success
+51196259122|success
+51194505230|success
+51084987960|success
+51083521852|success
+51083099098|success
+51081148463|success
+51077612227|success
+50940783415|success
+50940139199|success
+50940060688|success
+50938784757|success
+50937182662|success
+50844349554|success
+===== run 51464445798 (success)
+log size: 17543
+===== run 51463624752 (success)
+log size: 17591
+===== run 51463378534 (success)
+log size: 17520
+===== run 51461474461 (success)
+log size: 17453
+===== run 51458830710 (success)
+log size: 17471
+===== run 51394288253 (success)
+log size: 873180
+build	UNKNOWN STEP	2026-12-23T20:43:16.9579531Z     [luci-app-passwall] 3303s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:43:46.9859524Z     [luci-app-passwall] 3333s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:44:17.0029684Z     [luci-app-passwall] 3363s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:44:47.0339357Z     [luci-app-passwall] 3394s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:45:17.0641760Z     [luci-app-passwall] 3424s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:45:47.0959726Z     [luci-app-passwall] 3454s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:46:17.1199533Z     [luci-app-passwall] 3484s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:46:47.1399540Z     [luci-app-passwall] 3514s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:47:17.1639504Z     [luci-app-passwall] 3544s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:47:47.2029502Z     [luci-app-passwall] 3574s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:48:17.2304123Z     [luci-app-passwall] 3604s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:48:47.2509572Z     [luci-app-passwall] 3634s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:49:17.2759515Z     [luci-app-passwall] 3664s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:49:47.2769766Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:49:47.2789757Z        108:    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:49:47.2816798Z            ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:09:47.8509179Z     [luci-app-passwall-retry] 30s｜102 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:10:17.8544097Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T21:10:17.8564399Z        102:    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:10:17.8591695Z            ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:10:47.8749447Z     [dep-luci-app-passwall] 30s｜102 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:11:17.8781940Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T21:11:17.8801908Z        102:    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:11:17.8831288Z            ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:11:47.9174041Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T21:11:47.9194044Z        103:    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:11:47.9220114Z            ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:20:18.1176913Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T21:20:18.1197281Z        42:    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:20:18.1230242Z            ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T21:23:50.3916270Z   [passwall] 内嵌模块文件 24 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T21:24:20.3965070Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T21:24:20.4025790Z        make[1]: *** No rule to make target 'package/proxy-bundle-passwall/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T21:33:22.6183138Z   [passwall2] 内嵌模块文件 21 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T21:33:52.6233302Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T21:33:52.6295687Z        make[1]: *** No rule to make target 'package/proxy-bundle-passwall2/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T21:35:24.4848618Z   [openclash] 内嵌模块文件 21 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T21:35:54.4894367Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T21:35:54.4951745Z        make[1]: *** No rule to make target 'package/proxy-bundle-openclash/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T21:37:56.3744556Z   [nikki] 内嵌模块文件 21 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T21:38:26.3794724Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T21:38:26.3856655Z        make[1]: *** No rule to make target 'package/proxy-bundle-nikki/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T21:39:58.2520605Z   [homeproxy] 内嵌模块文件 21 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T21:40:28.2569607Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T21:40:28.2632408Z        make[1]: *** No rule to make target 'package/proxy-bundle-homeproxy/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T21:40:28.3919433Z bundle-passwall (failed)
+build	UNKNOWN STEP	2026-12-23T21:40:28.3920335Z bundle-passwall2 (failed)
+build	UNKNOWN STEP	2026-12-23T21:40:28.3921105Z bundle-openclash (failed)
+build	UNKNOWN STEP	2026-12-23T21:40:28.3921732Z bundle-nikki (failed)
+build	UNKNOWN STEP	2026-12-23T21:40:28.3931814Z bundle-homeproxy (failed)
 done
