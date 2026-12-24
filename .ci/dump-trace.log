@@ -36,19 +36,78 @@ ids:
 50940060688|success
 50938784757|success
 50937182662|success
-50844349554|success
-===== run 51464445798 (success)
-log size: 17543
-===== run 51463624752 (success)
-log size: 17591
-===== run 51463378534 (success)
-log size: 17520
-===== run 51461474461 (success)
-log size: 17453
-===== run 51458830710 (success)
-log size: 17471
 ===== run 51394288253 (success)
 log size: 873180
+build	UNKNOWN STEP	2026-12-23T17:30:18.4393860Z ERROR: please fix feeds/packages/net/tuic-client/Makefile - see logs/feeds/packages/net/tuic-client/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:18.4523188Z ERROR: please fix feeds/packages/net/tuic-server/Makefile - see logs/feeds/packages/net/tuic-server/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:18.9206535Z ERROR: please fix feeds/packages/net/yggdrasil-jumper/Makefile - see logs/feeds/packages/net/yggdrasil-jumper/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:19.1353998Z ERROR: please fix feeds/packages/sound/spotifyd/Makefile - see logs/feeds/packages/sound/spotifyd/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:19.3312566Z ERROR: please fix feeds/packages/utils/arp-whisper/Makefile - see logs/feeds/packages/utils/arp-whisper/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:19.9794869Z ERROR: please fix feeds/packages/utils/eza/Makefile - see logs/feeds/packages/utils/eza/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:20.0928722Z ERROR: please fix feeds/packages/utils/fish/Makefile - see logs/feeds/packages/utils/fish/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:20.6162522Z ERROR: please fix feeds/packages/utils/librespeed-cli-rust/Makefile - see logs/feeds/packages/utils/librespeed-cli-rust/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:20.6777019Z ERROR: please fix feeds/packages/utils/lsd/Makefile - see logs/feeds/packages/utils/lsd/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:21.2414008Z ERROR: please fix feeds/packages/utils/procs/Makefile - see logs/feeds/packages/utils/procs/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:21.4365035Z ERROR: please fix feeds/packages/utils/ripgrep/Makefile - see logs/feeds/packages/utils/ripgrep/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:26.6471098Z ERROR: please fix feeds/passwallpkgs/shadow-tls/Makefile - see logs/feeds/passwallpkgs/shadow-tls/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:26.6606749Z ERROR: please fix feeds/passwallpkgs/shadowsocks-rust/Makefile - see logs/feeds/passwallpkgs/shadowsocks-rust/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:26.6982044Z ERROR: please fix feeds/passwallpkgs/smartdns/Makefile - see logs/feeds/passwallpkgs/smartdns/dump.txt for details
+build	UNKNOWN STEP	2026-12-23T17:30:55.8256113Z ^[[36;1mmake defconfig^[[0m
+build	UNKNOWN STEP	2026-12-23T17:30:55.8256368Z ^[[36;1mecho "=== config 关键项（defconfig 后）==="^[[0m
+build	UNKNOWN STEP	2026-12-23T17:31:23.7353024Z === config 关键项（defconfig 后）===
+build	UNKNOWN STEP	2026-12-23T19:47:57.9601363Z === 裁剪 .config（只留五个面板的依赖闭包）
+build	UNKNOWN STEP	2026-12-23T19:48:11.3998593Z 裁剪前 193 个包 =y，裁剪+defconfig 后 281 个
+build	UNKNOWN STEP	2026-12-23T19:48:11.4171882Z   注意：mihomo 没进 .config
+build	UNKNOWN STEP	2026-12-23T19:48:11.4282705Z   !!! proxy-bundle-passwall 没进 .config
+build	UNKNOWN STEP	2026-12-23T19:48:11.4296817Z   !!! proxy-bundle-passwall2 没进 .config
+build	UNKNOWN STEP	2026-12-23T19:48:11.4311850Z   !!! proxy-bundle-openclash 没进 .config
+build	UNKNOWN STEP	2026-12-23T19:48:11.4326340Z   !!! proxy-bundle-nikki 没进 .config
+build	UNKNOWN STEP	2026-12-23T19:48:11.4341221Z   !!! proxy-bundle-homeproxy 没进 .config
+build	UNKNOWN STEP	2026-12-23T20:20:45.4829547Z     [luci-app-passwall] 1952s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:21:15.5136783Z     [luci-app-passwall] 1982s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:21:45.5680259Z     [luci-app-passwall] 2012s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:22:15.5979636Z     [luci-app-passwall] 2042s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:22:45.6499654Z     [luci-app-passwall] 2072s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:23:15.6949684Z     [luci-app-passwall] 2102s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:23:45.7407177Z     [luci-app-passwall] 2132s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:24:15.7739494Z     [luci-app-passwall] 2162s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:24:45.8173477Z     [luci-app-passwall] 2192s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:25:15.8657984Z     [luci-app-passwall] 2222s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:25:45.9028754Z     [luci-app-passwall] 2252s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:26:15.9599704Z     [luci-app-passwall] 2282s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:26:45.9989622Z     [luci-app-passwall] 2312s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:27:16.0218416Z     [luci-app-passwall] 2343s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:27:46.0439662Z     [luci-app-passwall] 2373s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:28:16.0859549Z     [luci-app-passwall] 2403s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:28:46.1212955Z     [luci-app-passwall] 2433s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:29:16.1509804Z     [luci-app-passwall] 2463s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:29:46.1819579Z     [luci-app-passwall] 2493s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:30:16.2019559Z     [luci-app-passwall] 2523s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:30:46.2329616Z     [luci-app-passwall] 2553s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:31:16.2509730Z     [luci-app-passwall] 2583s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:31:46.2779956Z     [luci-app-passwall] 2613s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:32:16.3089602Z     [luci-app-passwall] 2643s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:32:46.3335808Z     [luci-app-passwall] 2673s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:33:16.3709653Z     [luci-app-passwall] 2703s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:33:46.3999729Z     [luci-app-passwall] 2733s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:34:16.4329479Z     [luci-app-passwall] 2763s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:34:46.4601267Z     [luci-app-passwall] 2793s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:35:16.4869494Z     [luci-app-passwall] 2823s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:35:46.5209555Z     [luci-app-passwall] 2853s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:36:16.5466450Z     [luci-app-passwall] 2883s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:36:46.5753074Z     [luci-app-passwall] 2913s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:37:16.6009780Z     [luci-app-passwall] 2943s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:37:46.6263558Z     [luci-app-passwall] 2973s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:38:16.6639603Z     [luci-app-passwall] 3003s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:38:46.6898379Z     [luci-app-passwall] 3033s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:39:16.7121694Z     [luci-app-passwall] 3063s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:39:46.7372902Z     [luci-app-passwall] 3093s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:40:16.7659701Z     [luci-app-passwall] 3123s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:40:46.8038494Z     [luci-app-passwall] 3153s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:41:16.8319498Z     [luci-app-passwall] 3183s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:41:46.8626556Z     [luci-app-passwall] 3213s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:42:16.8929505Z     [luci-app-passwall] 3243s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
+build	UNKNOWN STEP	2026-12-23T20:42:46.9279497Z     [luci-app-passwall] 3273s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
 build	UNKNOWN STEP	2026-12-23T20:43:16.9579531Z     [luci-app-passwall] 3303s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
 build	UNKNOWN STEP	2026-12-23T20:43:46.9859524Z     [luci-app-passwall] 3333s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
 build	UNKNOWN STEP	2026-12-23T20:44:17.0029684Z     [luci-app-passwall] 3363s｜108 行｜    ERROR: package/feeds/packages/smartdns failed to build.
@@ -99,4 +158,328 @@ build	UNKNOWN STEP	2026-12-23T21:40:28.3920335Z bundle-passwall2 (failed)
 build	UNKNOWN STEP	2026-12-23T21:40:28.3921105Z bundle-openclash (failed)
 build	UNKNOWN STEP	2026-12-23T21:40:28.3921732Z bundle-nikki (failed)
 build	UNKNOWN STEP	2026-12-23T21:40:28.3931814Z bundle-homeproxy (failed)
+===== run 51394288182 (success)
+log size: 796850
+build	UNKNOWN STEP	2026-12-23T17:32:15.8228986Z ^[[36;1mmake defconfig^[[0m
+build	UNKNOWN STEP	2026-12-23T17:32:15.8229149Z ^[[36;1mecho "=== config 关键项（defconfig 后）==="^[[0m
+build	UNKNOWN STEP	2026-12-23T17:32:37.8314067Z === config 关键项（defconfig 后）===
+build	UNKNOWN STEP	2026-12-23T18:12:09.1886101Z === 裁剪 .config（只留五个面板的依赖闭包）
+build	UNKNOWN STEP	2026-12-23T18:12:18.4003166Z 裁剪前 277 个包 =y，裁剪+defconfig 后 374 个
+build	UNKNOWN STEP	2026-12-23T18:12:18.4148295Z   注意：mihomo 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:12:18.4244817Z   !!! proxy-bundle-passwall 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:12:18.4256609Z   !!! proxy-bundle-passwall2 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:12:18.4269180Z   !!! proxy-bundle-openclash 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:12:18.4281667Z   !!! proxy-bundle-nikki 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:12:18.4294317Z   !!! proxy-bundle-homeproxy 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:33:50.8505010Z     [luci-app-openclash] 90s｜61 行｜    ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:34:20.8700162Z     [luci-app-openclash] 120s｜61 行｜    ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:34:50.8732258Z     [luci-app-openclash] 150s｜61 行｜    ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:35:20.8792305Z     [luci-app-openclash] 180s｜61 行｜    ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:35:50.8853971Z     [luci-app-openclash] 210s｜61 行｜    ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:36:20.8884514Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T18:36:20.8900381Z        61:    ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:36:20.8919830Z            ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:40:20.9864851Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T18:40:20.9879101Z        57:    ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:40:20.9898526Z            ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:49:23.1763873Z   [passwall] 内嵌模块文件 30 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-lib-crc32c kmod-libphy kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink kmod-phylink kmod-pps kmod-ptp
+build	UNKNOWN STEP	2026-12-23T18:49:53.1807077Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T18:49:53.1839195Z        make[1]: *** No rule to make target 'package/proxy-bundle-passwall/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T18:57:55.0523927Z   [passwall2] 内嵌模块文件 27 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-lib-crc32c kmod-libphy kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink kmod-phylink kmod-pps kmod-ptp
+build	UNKNOWN STEP	2026-12-23T18:58:25.0566350Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T18:58:25.0601332Z        make[1]: *** No rule to make target 'package/proxy-bundle-passwall2/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T18:58:55.0689013Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T18:58:55.0703017Z        54:    ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:58:55.0722076Z            ERROR: package/feeds/packages/rust [host] failed to build.
+build	UNKNOWN STEP	2026-12-23T18:59:56.6328949Z   [openclash] 内嵌模块文件 27 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-lib-crc32c kmod-libphy kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink kmod-phylink kmod-pps kmod-ptp
+build	UNKNOWN STEP	2026-12-23T19:00:26.6370339Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T19:00:26.6402047Z        make[1]: *** No rule to make target 'package/proxy-bundle-openclash/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T19:01:58.2872741Z   [nikki] 内嵌模块文件 27 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-lib-crc32c kmod-libphy kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink kmod-phylink kmod-pps kmod-ptp
+build	UNKNOWN STEP	2026-12-23T19:02:28.2916562Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T19:02:28.2950664Z        make[1]: *** No rule to make target 'package/proxy-bundle-nikki/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T19:03:29.9050420Z   [homeproxy] 内嵌模块文件 27 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-dummy kmod-inet-diag kmod-lib-crc32c kmod-libphy kmod-netlink-diag kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink kmod-phylink kmod-pps kmod-ptp
+build	UNKNOWN STEP	2026-12-23T19:03:59.9094511Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T19:03:59.9130062Z        make[1]: *** No rule to make target 'package/proxy-bundle-homeproxy/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T19:04:00.0873495Z bundle-passwall (failed)
+build	UNKNOWN STEP	2026-12-23T19:04:00.0874051Z bundle-passwall2 (failed)
+build	UNKNOWN STEP	2026-12-23T19:04:00.0874557Z bundle-openclash (failed)
+build	UNKNOWN STEP	2026-12-23T19:04:00.0874855Z bundle-nikki (failed)
+build	UNKNOWN STEP	2026-12-23T19:04:00.0875140Z bundle-homeproxy (failed)
+===== run 51394288162 (success)
+log size: 756059
+build	UNKNOWN STEP	2026-12-23T19:44:51.4419707Z     [luci-app-openclash] 3693s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:45:21.4630439Z     [luci-app-openclash] 3723s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:45:51.4869396Z     [luci-app-openclash] 3753s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:46:21.5129593Z     [luci-app-openclash] 3783s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:46:51.5399506Z     [luci-app-openclash] 3813s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:47:21.5579326Z     [luci-app-openclash] 3843s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:47:51.5774961Z     [luci-app-openclash] 3873s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:48:21.5989578Z     [luci-app-openclash] 3903s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:48:51.6078315Z     [luci-app-openclash] 3933s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:49:21.6299840Z     [luci-app-openclash] 3963s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:49:51.6459446Z     [luci-app-openclash] 3993s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:50:21.6739564Z     [luci-app-openclash] 4023s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:50:51.6816771Z     [luci-app-openclash] 4053s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:51:21.7049664Z     [luci-app-openclash] 4083s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:51:51.7289670Z     [luci-app-openclash] 4113s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:52:21.7499517Z     [luci-app-openclash] 4143s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:52:51.7710059Z     [luci-app-openclash] 4173s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:53:21.7940079Z     [luci-app-openclash] 4203s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:53:51.8159558Z     [luci-app-openclash] 4233s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:54:21.8379374Z     [luci-app-openclash] 4263s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:54:51.8859476Z     [luci-app-openclash] 4293s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:55:21.9100384Z     [luci-app-openclash] 4323s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:55:51.9359533Z     [luci-app-openclash] 4353s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:56:21.9539535Z     [luci-app-openclash] 4383s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:56:51.9749558Z     [luci-app-openclash] 4413s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:57:21.9979525Z     [luci-app-openclash] 4443s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:57:52.0219794Z     [luci-app-openclash] 4474s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:58:22.0409718Z     [luci-app-openclash] 4504s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:58:52.0594697Z     [luci-app-openclash] 4534s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:59:22.0789733Z     [luci-app-openclash] 4564s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T19:59:52.0999623Z     [luci-app-openclash] 4594s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:00:22.1109435Z     [luci-app-openclash] 4624s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:00:52.1369478Z     [luci-app-openclash] 4654s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:01:22.1714865Z     [luci-app-openclash] 4684s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:01:52.1927982Z     [luci-app-openclash] 4714s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:02:22.2090038Z     [luci-app-openclash] 4744s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:02:52.2289526Z     [luci-app-openclash] 4774s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:03:22.2519474Z     [luci-app-openclash] 4804s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:03:52.2789732Z     [luci-app-openclash] 4834s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:04:22.3029592Z     [luci-app-openclash] 4864s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:04:52.3259463Z     [luci-app-openclash] 4894s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:05:22.3520123Z     [luci-app-openclash] 4924s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:05:52.3750120Z     [luci-app-openclash] 4954s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:06:22.3979477Z     [luci-app-openclash] 4984s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:06:52.4189556Z     [luci-app-openclash] 5014s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:07:22.4419461Z     [luci-app-openclash] 5044s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:07:52.4629552Z     [luci-app-openclash] 5074s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:08:22.4869719Z     [luci-app-openclash] 5104s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:08:52.5159684Z     [luci-app-openclash] 5134s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:09:22.5369917Z     [luci-app-openclash] 5164s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:09:52.5599435Z     [luci-app-openclash] 5194s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:10:22.5839723Z     [luci-app-openclash] 5224s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:10:52.6041506Z     [luci-app-openclash] 5254s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:11:22.6239488Z     [luci-app-openclash] 5284s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:11:52.6462247Z     [luci-app-openclash] 5314s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:12:22.6669204Z     [luci-app-openclash] 5344s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:12:52.6889951Z     [luci-app-openclash] 5374s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:13:22.6933950Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:13:22.6950510Z        68:    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:13:22.6973279Z            ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:17:22.9133646Z     [luci-app-openclash-retry] 60s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:17:52.9389443Z     [luci-app-openclash-retry] 90s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:18:22.9739440Z     [luci-app-openclash-retry] 120s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:18:52.9930102Z     [luci-app-openclash-retry] 150s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:19:23.0139872Z     [luci-app-openclash-retry] 180s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:19:53.0363814Z     [luci-app-openclash-retry] 211s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:20:23.0590593Z     [luci-app-openclash-retry] 241s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:20:53.0645745Z     [luci-app-openclash-retry] 271s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:21:23.0710573Z     [luci-app-openclash-retry] 301s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:21:53.0775068Z     [luci-app-openclash-retry] 331s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:22:23.0998503Z     [luci-app-openclash-retry] 361s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:22:53.1174048Z     [luci-app-openclash-retry] 391s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:23:23.1379719Z     [luci-app-openclash-retry] 421s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:23:53.1478977Z     [luci-app-openclash-retry] 451s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:24:23.1779839Z     [luci-app-openclash-retry] 481s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:24:53.1939491Z     [luci-app-openclash-retry] 511s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:25:23.2139567Z     [luci-app-openclash-retry] 541s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:25:53.2326762Z     [luci-app-openclash-retry] 571s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:26:23.2457437Z     [luci-app-openclash-retry] 601s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:26:53.2513548Z     [luci-app-openclash-retry] 631s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:27:23.2729527Z     [luci-app-openclash-retry] 661s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:27:53.2989998Z     [luci-app-openclash-retry] 691s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:28:23.3229740Z     [luci-app-openclash-retry] 721s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:28:53.3469684Z     [luci-app-openclash-retry] 751s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:29:23.3524034Z     [luci-app-openclash-retry] 781s｜68 行｜    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:29:53.3555193Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:29:53.3572551Z        68:    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:29:53.3596865Z            ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:40:23.7519887Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:40:23.7535461Z        48:    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:40:23.7558158Z            ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:40:53.7622118Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:40:53.7639753Z        42:    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:40:53.7666593Z            ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:43:59.3835158Z   [passwall] 内嵌模块文件 31 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-lib-crc32c kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink
+build	UNKNOWN STEP	2026-12-23T20:44:29.3880716Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:44:29.3933707Z        make[1]: *** No rule to make target 'package/proxy-bundle-passwall/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:49:59.5957588Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:49:59.5972168Z        48:    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:49:59.5996678Z            ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:53:01.6899519Z   [passwall2] 内嵌模块文件 31 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-lib-crc32c kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink
+build	UNKNOWN STEP	2026-12-23T20:53:31.6943758Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:53:31.6997089Z        make[1]: *** No rule to make target 'package/proxy-bundle-passwall2/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:54:01.7070491Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:54:01.7087288Z        70:    ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:54:01.7111555Z            ERROR: package/zte/zte-core failed to build.
+build	UNKNOWN STEP	2026-12-23T20:55:03.6555200Z   [openclash] 内嵌模块文件 31 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-lib-crc32c kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink
+build	UNKNOWN STEP	2026-12-23T20:55:33.6599735Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:55:33.6651102Z        make[1]: *** No rule to make target 'package/proxy-bundle-openclash/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:57:05.6259858Z   [nikki] 内嵌模块文件 31 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-lib-crc32c kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink
+build	UNKNOWN STEP	2026-12-23T20:57:35.6304475Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:57:35.6357548Z        make[1]: *** No rule to make target 'package/proxy-bundle-nikki/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:58:37.7135116Z   [homeproxy] 内嵌模块文件 31 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-crypto-crc32c kmod-crypto-hash kmod-lib-crc32c kmod-nf-conntrack6 kmod-nf-log6 kmod-nfnetlink
+build	UNKNOWN STEP	2026-12-23T20:59:07.7180392Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:59:07.7242738Z        make[1]: *** No rule to make target 'package/proxy-bundle-homeproxy/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:59:07.9082754Z bundle-passwall (failed)
+build	UNKNOWN STEP	2026-12-23T20:59:07.9083525Z bundle-passwall2 (failed)
+build	UNKNOWN STEP	2026-12-23T20:59:07.9084320Z bundle-openclash (failed)
+build	UNKNOWN STEP	2026-12-23T20:59:07.9084916Z bundle-nikki (failed)
+build	UNKNOWN STEP	2026-12-23T20:59:07.9085362Z bundle-homeproxy (failed)
+===== run 51394288151 (success)
+log size: 710326
+build	UNKNOWN STEP	2026-12-23T17:33:54.4087343Z ^[[36;1mmake defconfig^[[0m
+build	UNKNOWN STEP	2026-12-23T17:33:54.4087626Z ^[[36;1mecho "=== config 关键项（defconfig 后）==="^[[0m
+build	UNKNOWN STEP	2026-12-23T17:34:19.1152440Z === config 关键项（defconfig 后）===
+build	UNKNOWN STEP	2026-12-23T18:36:08.3579937Z === 裁剪 .config（只留五个面板的依赖闭包）
+build	UNKNOWN STEP	2026-12-23T18:36:20.9891964Z 裁剪前 98 个包 =y，裁剪+defconfig 后 212 个
+build	UNKNOWN STEP	2026-12-23T18:36:21.0069616Z   注意：mihomo 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:36:21.0183592Z   !!! proxy-bundle-passwall 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:36:21.0197853Z   !!! proxy-bundle-passwall2 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:36:21.0213026Z   !!! proxy-bundle-openclash 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:36:21.0229081Z   !!! proxy-bundle-nikki 没进 .config
+build	UNKNOWN STEP	2026-12-23T18:36:21.0243756Z   !!! proxy-bundle-homeproxy 没进 .config
+build	UNKNOWN STEP	2026-12-23T20:11:01.3500037Z   [passwall] 内嵌模块文件 23 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T20:11:31.3551060Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:11:31.3588394Z        make[1]: *** No rule to make target 'package/proxy-bundle-passwall/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:20:04.1807375Z   [passwall2] 内嵌模块文件 20 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T20:20:34.1858125Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:20:34.1895483Z        make[1]: *** No rule to make target 'package/proxy-bundle-passwall2/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:21:36.6430522Z   [openclash] 内嵌模块文件 20 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T20:22:06.6482231Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:22:06.6520587Z        make[1]: *** No rule to make target 'package/proxy-bundle-openclash/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:23:39.1549997Z   [nikki] 内嵌模块文件 20 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T20:24:09.1600715Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:24:09.1639234Z        make[1]: *** No rule to make target 'package/proxy-bundle-nikki/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:25:41.6560269Z   [homeproxy] 内嵌模块文件 20 个；未找到独立 .ko 的 kmod（若内核内置则正常）: kmod-dummy kmod-inet-diag kmod-netlink-diag kmod-nf-socket kmod-nf-tproxy kmod-nft-socket kmod-nft-tproxy kmod-tun
+build	UNKNOWN STEP	2026-12-23T20:26:11.6611931Z      失败尾部：
+build	UNKNOWN STEP	2026-12-23T20:26:11.6650748Z        make[1]: *** No rule to make target 'package/proxy-bundle-homeproxy/compile'.  Stop.
+build	UNKNOWN STEP	2026-12-23T20:26:11.7753109Z bundle-passwall (failed)
+build	UNKNOWN STEP	2026-12-23T20:26:11.7753754Z bundle-passwall2 (failed)
+build	UNKNOWN STEP	2026-12-23T20:26:11.7754562Z bundle-openclash (failed)
+build	UNKNOWN STEP	2026-12-23T20:26:11.7755507Z bundle-nikki (failed)
+build	UNKNOWN STEP	2026-12-23T20:26:11.7756398Z bundle-homeproxy (failed)
+===== run 51390190853 (success)
+log size: 891426
+build	UNKNOWN STEP	2026-12-23T20:17:53.4059317Z ERROR: /tmp/out/proxy-apks/apk/kmod-usb-core-6.18.67-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4060560Z ERROR: /tmp/out/proxy-apks/apk/kmod-usb-ledtrig-usbport-6.18.67-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4061832Z ERROR: /tmp/out/proxy-apks/apk/kmod-usb-storage-6.18.67-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4063064Z ERROR: /tmp/out/proxy-apks/apk/kmod-usb-storage-uas-6.18.67-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4064734Z ERROR: /tmp/out/proxy-apks/apk/kmod-usb-xhci-hcd-6.18.67-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4066563Z ERROR: /tmp/out/proxy-apks/apk/kmod-usb-xhci-mtk-6.18.67-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4069277Z ERROR: /tmp/out/proxy-apks/apk/kmod-usb3-6.18.67-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4071535Z ERROR: /tmp/out/proxy-apks/apk/libatomic1-15.3.0-r5.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4072814Z ERROR: /tmp/out/proxy-apks/apk/libblobmsg-json20261127-2026.11.27~18441876-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4079773Z ERROR: /tmp/out/proxy-apks/apk/libbpf1-1.8.0-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4108982Z ERROR: /tmp/out/proxy-apks/apk/libc-1.2.6-r5.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4112011Z ERROR: /tmp/out/proxy-apks/apk/libcronet-154.0.8037.49~467414d8-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4118633Z ERROR: /tmp/out/proxy-apks/apk/libcurl4-8.24.0-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4123409Z ERROR: /tmp/out/proxy-apks/apk/libelf1-0.196-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4126590Z ERROR: /tmp/out/proxy-apks/apk/libev-4.33-r3.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4132869Z ERROR: /tmp/out/proxy-apks/apk/libgcc1-15.3.0-r5.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4139165Z ERROR: /tmp/out/proxy-apks/apk/libgmp10-6.3.0-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4143117Z ERROR: /tmp/out/proxy-apks/apk/libjson-c5-0.19-r3.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4144408Z ERROR: /tmp/out/proxy-apks/apk/libjson-script20261127-2026.11.27~18441876-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4146623Z ERROR: /tmp/out/proxy-apks/apk/libltdl7-2.6.2-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4153445Z ERROR: /tmp/out/proxy-apks/apk/liblua5.1.5-5.1.5-r11.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4160237Z ERROR: /tmp/out/proxy-apks/apk/liblua5.4-5.4-5.4.7-r3.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4161489Z ERROR: /tmp/out/proxy-apks/apk/liblucihttp-lua-2023.03.15~9b5b683f-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4162850Z ERROR: /tmp/out/proxy-apks/apk/liblucihttp-ucode-2023.03.15~9b5b683f-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4164185Z ERROR: /tmp/out/proxy-apks/apk/liblucihttp0-2023.03.15~9b5b683f-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4165368Z ERROR: /tmp/out/proxy-apks/apk/libmnl0-1.0.5-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4171488Z ERROR: /tmp/out/proxy-apks/apk/libncurses6-6.6.20260801-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4176485Z ERROR: /tmp/out/proxy-apks/apk/libnetfilter-conntrack3-1.1.1-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4182249Z ERROR: /tmp/out/proxy-apks/apk/libnettle8-3.10.2-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4184022Z ERROR: /tmp/out/proxy-apks/apk/libnfnetlink0-1.0.2-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4189579Z ERROR: /tmp/out/proxy-apks/apk/libnftnl11-1.3.2-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4196046Z ERROR: /tmp/out/proxy-apks/apk/libnghttp2-14-1.70.0-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4198608Z ERROR: /tmp/out/proxy-apks/apk/libnl-tiny1-2025.12.02~40493a65-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4199882Z ERROR: /tmp/out/proxy-apks/apk/libopenssl-conf-3.5.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4204545Z ERROR: /tmp/out/proxy-apks/apk/libopenssl-legacy-3.5.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4209753Z ERROR: /tmp/out/proxy-apks/apk/libopenssl3-3.5.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4217636Z ERROR: /tmp/out/proxy-apks/apk/libpcre2-10.49-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4218765Z ERROR: /tmp/out/proxy-apks/apk/libpthread-1.2.6-r5.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4223283Z ERROR: /tmp/out/proxy-apks/apk/libreadline8-8.3-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4224422Z ERROR: /tmp/out/proxy-apks/apk/librt-1.2.6-r5.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4228745Z ERROR: /tmp/out/proxy-apks/apk/libruby4.0-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4232721Z ERROR: /tmp/out/proxy-apks/apk/libubox20261127-2026.11.27~18441876-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4234292Z ERROR: /tmp/out/proxy-apks/apk/libubus-lua-2026.11.23~faa929a7-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4236525Z ERROR: /tmp/out/proxy-apks/apk/libubus20261123-2026.11.23~faa929a7-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4238061Z ERROR: /tmp/out/proxy-apks/apk/libuci-lua-2026.03.12~74f6277a-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4240867Z ERROR: /tmp/out/proxy-apks/apk/libuci20250120-2026.03.12~74f6277a-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4247994Z ERROR: /tmp/out/proxy-apks/apk/libucode20261009-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4249272Z ERROR: /tmp/out/proxy-apks/apk/libudebug-2026.09.25~6726e98a.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4253878Z ERROR: /tmp/out/proxy-apks/apk/libyaml-0.2.5-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4255845Z ERROR: /tmp/out/proxy-apks/apk/logd-2026.12.12~e3465c53-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4257149Z ERROR: /tmp/out/proxy-apks/apk/lua-5.1.5-r11.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4262582Z ERROR: /tmp/out/proxy-apks/apk/luci-app-homeproxy-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4264447Z ERROR: /tmp/out/proxy-apks/apk/luci-app-nikki-1.27.0-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4269591Z ERROR: /tmp/out/proxy-apks/apk/luci-app-openclash-0.48.002.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4274452Z ERROR: /tmp/out/proxy-apks/apk/luci-app-passwall-26.12.13-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4279553Z ERROR: /tmp/out/proxy-apks/apk/luci-app-passwall2-26.12.1-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4285085Z ERROR: /tmp/out/proxy-apks/apk/luci-base-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4290186Z ERROR: /tmp/out/proxy-apks/apk/luci-compat-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4295887Z ERROR: /tmp/out/proxy-apks/apk/luci-i18n-base-zh-cn-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4297927Z ERROR: /tmp/out/proxy-apks/apk/luci-i18n-homeproxy-zh-cn-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4299344Z ERROR: /tmp/out/proxy-apks/apk/luci-i18n-nikki-zh-cn-26.346.40537~2f47af5.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4301169Z ERROR: /tmp/out/proxy-apks/apk/luci-i18n-passwall-zh-cn-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4303820Z ERROR: /tmp/out/proxy-apks/apk/luci-i18n-passwall2-zh-cn-26.12.1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4305757Z ERROR: /tmp/out/proxy-apks/apk/luci-lib-base-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4308127Z ERROR: /tmp/out/proxy-apks/apk/luci-lib-ip-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4309374Z ERROR: /tmp/out/proxy-apks/apk/luci-lib-jsonc-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4313594Z ERROR: /tmp/out/proxy-apks/apk/luci-lib-nixio-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4318149Z ERROR: /tmp/out/proxy-apks/apk/luci-lua-runtime-26.357.36439~6527a60.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4320312Z ERROR: /tmp/out/proxy-apks/apk/lyaml-6.2.7-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4321772Z ERROR: /tmp/out/proxy-apks/apk/microsocks-1.0.5-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4328997Z ERROR: /tmp/out/proxy-apks/apk/mihomo-meta-1.19.35.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4334001Z ERROR: /tmp/out/proxy-apks/apk/nand-utils-2.3.1-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4340841Z ERROR: /tmp/out/proxy-apks/apk/nftables-json-1.1.7-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4344752Z ERROR: /tmp/out/proxy-apks/apk/nikki-2026.12.12-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4352186Z ERROR: /tmp/out/proxy-apks/apk/odhcpd-ipv6only-2026.12.05~d9dd1aa8-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4358743Z ERROR: /tmp/out/proxy-apks/apk/procd-2026.12.09~bcbe3eda-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4360039Z ERROR: /tmp/out/proxy-apks/apk/procd-seccomp-2026.12.09~bcbe3eda-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4366717Z ERROR: /tmp/out/proxy-apks/apk/procd-ujail-2026.12.09~bcbe3eda-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4367914Z ERROR: /tmp/out/proxy-apks/apk/resolveip-2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4371043Z ERROR: /tmp/out/proxy-apks/apk/rpcd-2026.10.28~469d7852-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4372605Z ERROR: /tmp/out/proxy-apks/apk/rpcd-mod-file-2026.10.28~469d7852-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4375130Z ERROR: /tmp/out/proxy-apks/apk/rpcd-mod-luci-20261212-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4376858Z ERROR: /tmp/out/proxy-apks/apk/rpcd-mod-ucode-2026.10.28~469d7852-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4378015Z ERROR: /tmp/out/proxy-apks/apk/ruby-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4383641Z ERROR: /tmp/out/proxy-apks/apk/ruby-bigdecimal-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4390211Z ERROR: /tmp/out/proxy-apks/apk/ruby-date-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4393814Z ERROR: /tmp/out/proxy-apks/apk/ruby-digest-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4395625Z ERROR: /tmp/out/proxy-apks/apk/ruby-enc-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4397828Z ERROR: /tmp/out/proxy-apks/apk/ruby-pstore-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4402730Z ERROR: /tmp/out/proxy-apks/apk/ruby-psych-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4404775Z ERROR: /tmp/out/proxy-apks/apk/ruby-stringio-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4406060Z ERROR: /tmp/out/proxy-apks/apk/ruby-yaml-4.0.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4410255Z ERROR: /tmp/out/proxy-apks/apk/simple-obfs-client-0.0.5-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4415965Z ERROR: /tmp/out/proxy-apks/apk/sing-box-1.14.10-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4420709Z ERROR: /tmp/out/proxy-apks/apk/smartdns-48.5-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4422968Z ERROR: /tmp/out/proxy-apks/apk/tcping-2020.07.04~db910183-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4424545Z ERROR: /tmp/out/proxy-apks/apk/terminfo-6.6.20260801-r2.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4430437Z ERROR: /tmp/out/proxy-apks/apk/ubi-utils-2.3.1-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4433116Z ERROR: /tmp/out/proxy-apks/apk/ubox-2026.12.12~e3465c53-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4434371Z ERROR: /tmp/out/proxy-apks/apk/ubus-2026.11.23~faa929a7-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4436674Z ERROR: /tmp/out/proxy-apks/apk/ubusd-2026.11.23~faa929a7-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4438234Z ERROR: /tmp/out/proxy-apks/apk/uci-2026.03.12~74f6277a-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4442275Z ERROR: /tmp/out/proxy-apks/apk/ucode-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4444571Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-digest-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4446883Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-fs-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4449893Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-html-1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4451086Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-log-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4452600Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-lua-1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4456041Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-nl80211-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4459808Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-rtnl-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4462490Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-ubus-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4463954Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-uci-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4465958Z ERROR: /tmp/out/proxy-apks/apk/ucode-mod-uloop-2026.12.13~fda347dd-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4472686Z ERROR: /tmp/out/proxy-apks/apk/unzip-6.0-r9.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4476884Z ERROR: /tmp/out/proxy-apks/apk/v2ray-geoip-202611080027-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4481918Z ERROR: /tmp/out/proxy-apks/apk/v2ray-geosite-20261108011013-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4488882Z ERROR: /tmp/out/proxy-apks/apk/v2ray-plugin-5.49.0-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4495348Z ERROR: /tmp/out/proxy-apks/apk/xray-core-26.11.9-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4501757Z ERROR: /tmp/out/proxy-apks/apk/yq-4.54.3-r1.apk: file format not supported (in this applet)
+build	UNKNOWN STEP	2026-12-23T20:17:53.4507728Z ERROR: /tmp/out/proxy-apks/apk/zlib-2.3.3-r2.apk: file format not supported (in this applet)
 done
