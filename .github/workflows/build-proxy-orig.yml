@@ -86,42 +86,62 @@ jobs:
           FW_TAG_PREFIX: ${{ env.FW_TAG_PREFIX }}
         run: |
           set -euo pipefail
-          if [ "$SOURCE_MODE" = "upstream" ]
-          then
-            rm -rf /tmp/mirror-src /tmp/mirror-feeds
-            git init -q /tmp/mirror-src
-            git -C /tmp/mirror-src remote add origin "$UPSTREAM_URL"
-            if git -C /tmp/mirror-src fetch -q --depth=1 origin "$PONWRT_REF"; then
-              echo "直接取到 $PONWRT_REF"
-            else
-              SHA=$(git ls-remote "$UPSTREAM_URL" | awk '{print $1}' | grep -i "^${PONWRT_REF}" | head -1)
-              [ -n "$SHA" ] || { echo "::error::仓库里找不到 $PONWRT_REF"; exit 1; }
-              git -C /tmp/mirror-src fetch -q --depth=1 origin "$SHA"
-            fi
-            git -C /tmp/mirror-src checkout -q FETCH_HEAD
-            IFS=';' read -ra FEEDS <<< "${PLUGIN_FEEDS}"
-            for entry in "${FEEDS[@]}"; do
-              [ -n "$entry" ] || continue
-              name="${entry%%|*}"; rest="${entry#*|}"; url="${rest%%|*}"; ref="${rest#*|}"
-              [ "$ref" = "$url" ] && ref=""
-              dest="/tmp/mirror-feeds/$name"
-              echo "快照插件 feed: $name ($url@${ref:-HEAD})"
-              if [ -n "$ref" ]; then
-                git clone --depth 1 -b "$ref" "$url" "$dest" || git clone --depth 1 "$url" "$dest"
-              else
-                git clone --depth 1 "$url" "$dest"
-              fi
-            done
-            tar -czf "$SRC_ASSET" -C /tmp mirror-src mirror-feeds
-            echo "upstream snapshot: $(git -C /tmp/mirror-src rev-parse --short HEAD)"
-          else
-            LAST_TAG=$(gh api "repos/$REPO/releases?per_page=100" --jq '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) ] | sort_by(.created_at) | reverse | .[0].tag_name // ""' 2>/dev/null)
-            echo "upstream unavailable; reuse source from $LAST_TAG"
+          LAST_TAG=$(gh api "repos/$REPO/releases?per_page=100" --jq '[ .[] | select(.tag_name | startswith("'"$FW_TAG_PREFIX"'")) ] | sort_by(.created_at) | reverse | .[0].tag_name // ""' 2>/dev/null || true)
+
+          download_last_src() {
+            [ -n "$LAST_TAG" ] || { echo "::error::没有可回退的历史 release 标签"; return 1; }
+            echo "回退使用 $LAST_TAG 的源码快照"
             gh release download "$LAST_TAG" --repo "$REPO" --pattern "$SRC_ASSET" --dir . --clobber
+          }
+
+          clone_retry() {
+            # clone_retry <url> <ref|''> <dest>；3 次重试，指定分支失败再试默认分支
+            local url="$1" ref="$2" dest="$3" i
+            for i in 1 2 3; do
+              rm -rf "$dest"
+              if [ -n "$ref" ]; then
+                git clone --depth 1 -b "$ref" "$url" "$dest" && return 0
+                rm -rf "$dest"
+              fi
+              git clone --depth 1 "$url" "$dest" && return 0
+              echo "  clone 失败第 $i 次: $url"
+              sleep 5
+            done
+            return 1
+          }
+
+          ok=0
+          if [ "$SOURCE_MODE" = "upstream" ]; then
+            rm -rf /tmp/mirror-src /tmp/mirror-feeds
+            mkdir -p /tmp/mirror-feeds
+            if clone_retry "$UPSTREAM_URL" "$PONWRT_REF" /tmp/mirror-src; then
+              feed_ok=1
+              IFS=';' read -ra FEEDS <<< "${PLUGIN_FEEDS}"
+              for entry in "${FEEDS[@]}"; do
+                [ -n "$entry" ] || continue
+                name="${entry%%|*}"; rest="${entry#*|}"; url="${rest%%|*}"; ref="${rest#*|}"
+                [ "$ref" = "$url" ] && ref=""
+                echo "快照插件 feed: $name ($url@${ref:-HEAD})"
+                if ! clone_retry "$url" "$ref" "/tmp/mirror-feeds/$name"; then
+                  echo "::warning::插件 feed $name 三次克隆失败，整包回退历史源码快照"
+                  feed_ok=0; break
+                fi
+              done
+              if [ "$feed_ok" = "1" ]; then
+                tar -czf "$SRC_ASSET" -C /tmp mirror-src mirror-feeds && ok=1
+                echo "upstream snapshot: $(git -C /tmp/mirror-src rev-parse --short HEAD)"
+              fi
+            else
+              echo "::warning::基座 $UPSTREAM_URL@$PONWRT_REF 三次克隆失败，回退历史源码快照"
+            fi
+            rm -rf /tmp/mirror-src /tmp/mirror-feeds
+          fi
+
+          if [ "$ok" != "1" ]; then
+            download_last_src
           fi
           test -s "$SRC_ASSET"
           ls -lh "$SRC_ASSET"
-          rm -rf /tmp/mirror-src /tmp/mirror-feeds
       - uses: actions/upload-artifact@v4
         with:
           name: source-snapshot-an758x-orig
@@ -285,7 +305,7 @@ jobs:
           if [ -z "$KV" ]; then
             for f in target/linux/generic/kernel-[0-9]* ; do
               if [ -f "$f" ]; then
-                KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1; s=$2; gsub(/[ \t]/,"",v); gsub(/[ \t]/,"",s); sub(/^LINUX_VERSION-/,"",v); printf "%s%s", v, s; exit}' "$f")
+                KV=$(awk -F= '/^LINUX_VERSION-[0-9]/ {v=$1; s=$2; gsub(/[ \t]/,"",v); gsub(/[ \t]/,"",s); sub(/^LINUX_VERSION-/ ,"",v); printf "%s%s", v, s; exit}' "$f")
                 if [ -n "$KV" ]; then break; fi
               fi
             done
@@ -301,7 +321,7 @@ jobs:
             done
           fi
           case "$KV" in
-            ''|*[!0-9A-Za-z._-]*)
+            ''|*[!0-9A-Za-z._-]*|*-)
               echo "::error::内核版本解析失败（KV='$KV'），拒绝继续打包发布"
               exit 1
               ;;
@@ -409,8 +429,7 @@ jobs:
           # 代理面板 apk（airoha / aarch64_cortex-a53）
 
           `bundle/` 下 **一个面板一个 apk**，面板本体、中文语言包、它需要的后端核心已经并进同一个包，
-          装的时候不需要再拉我们自己的其他包；只有内核模块和 luci-base 这类系统级依赖会从设备自带的
-          ponwrt 软件源装。
+          内核模块已内嵌；只有 luci-base 这类固件自带的系统级依赖从设备软件源解析。
 
           | 整合包 | 内含 |
           | --- | --- |
@@ -436,7 +455,7 @@ jobs:
           命令行：
 
           ```
-          apk add ./bundle/proxy-bundle-passwall-*.apk
+          apk add --allow-untrusted ./bundle/proxy-bundle-passwall-*.apk
           ```
 
           或者 `sh install.sh` 交互选（会先把公钥装好）。
@@ -446,9 +465,8 @@ jobs:
           ## 注意
 
           - 多个面板同时装会互相抢 nftables 规则和 53 端口，实际只能开一个。
-          - 内核模块按打包时的内核编，`uname -r` 不一致就别装。
+          - 内核模块按打包时的内核编，`uname -r` 不一致时 postinst 不会释放模块。
           - 装完建议 `reboot` 一次，让面板默认配置（uci-defaults）生效。
-          - `apk/` 里是散包，供高级用户单独装；`failed.txt` 是这轮没编过的包。
           EOS
 
           HOSTAPK=$(find staging_dir -type f -name apk -perm -u+x 2>/dev/null | head -1)
@@ -525,7 +543,8 @@ jobs:
 
   release:
     needs: [check-upstream, build]
-    if: always() && needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true'
+    # 只有编译任务成功才发布；prepare/build 失败时不再跑下载源码产物这种噪声步骤。
+    if: ${{ needs.check-upstream.outputs.state == 'active' && needs.check-upstream.outputs.should_build == 'true' && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Download all artifacts
@@ -534,21 +553,24 @@ jobs:
           path: all-artifacts
 
       - name: Collect bundle apks
+        id: collect
         run: |
+          set -euo pipefail
           mkdir -p final-release
-          for f in all-artifacts/proxy-orig-an758x/bundle/*; do
+          for f in all-artifacts/proxy-orig-an758x/bundle/proxy-bundle-*.apk; do
             [ -f "$f" ] || continue
             cp "$f" "final-release/$(basename "$f")"
           done
-          for f in all-artifacts/proxy-orig-an758x/apk/kmod-*.apk; do
-            [ -f "$f" ] || continue
-            cp "$f" "final-release/$(basename "$f")"
-          done
-          echo "kmod 侧载包: $(ls final-release/kmod-*.apk 2>/dev/null | wc -l)"
           [ -f all-artifacts/proxy-orig-an758x/build-info.txt ] && cp all-artifacts/proxy-orig-an758x/build-info.txt /tmp/build-info.txt || true
           [ -f all-artifacts/proxy-orig-an758x/failed.txt ] && cp all-artifacts/proxy-orig-an758x/failed.txt /tmp/failed.txt || true
           [ -f all-artifacts/proxy-orig-an758x/diag/failed.txt ] && cp all-artifacts/proxy-orig-an758x/diag/failed.txt /tmp/failed.txt || true
-          echo "整合包数量: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)"
+          n=$(find final-release -maxdepth 1 -type f -name 'proxy-bundle-*.apk' | wc -l)
+          echo "整合包数量: $n"
+          echo "bundle_count=$n" >> "$GITHUB_OUTPUT"
+          if [ "$n" -lt 1 ]; then
+            echo "::error::本轮没有任何 proxy-bundle apk，拒绝发布（避免用源码包/散包覆盖 release）"
+            exit 1
+          fi
 
       - name: Attach source snapshot to release
         uses: actions/download-artifact@v4
@@ -578,14 +600,13 @@ jobs:
           {
             echo "Airoha an758x 代理面板整合包（apk / aarch64_cortex-a53 / 内核 ${KV}）"
             echo "源码: pbs05/ponwrt @ ${{ needs.check-upstream.outputs.upstream_short_sha }}；插件 feed: 原作者上游仓库（PassWall / OpenClash / Nikki 等）。"
-            echo "整合包: $(find final-release -type f -name 'proxy-bundle-*.apk' | wc -l)（整合包 + 匹配内核的 kmod 侧载包）"
+            echo "整合包: $(find final-release -maxdepth 1 -type f -name 'proxy-bundle-*.apk' | wc -l) 个，每个面板一个 apk，内核模块已内嵌。"
             echo "源码快照: $SRC_ASSET（基座树 + 原作者上游 feed 浅克隆，防删库续编）。"
-            echo "通用包：an7581 / an7583 都能装；设备固件未自带的 kmod-* 见 release 侧载包。"
+            echo "通用包：an7581 / an7583 都能装；安装时若提示系统源缺包，请把报错包名反馈。"
             echo
             printf '%s\n' "$BODY_LINES"
             echo
-            echo "kmod-*.apk 是匹配本内核的内核模块侧载包；面板提示缺少 kmod-* 时先装对应 kmod，再装面板包。"
-            echo "手动安装（先把 apk 传到设备 /tmp 目录，不装证书公钥）："
+            echo "每个 proxy-bundle-*.apk 自包含面板、中文包、核心与所需内核模块；直接安装即可："
             echo "  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk"
             echo "同一时间只能开一个面板；内核须与上面 build-info 一致。"
             echo
@@ -594,8 +615,10 @@ jobs:
           } > "$NOTES"
 
           FILES=()
-          for f in $(find final-release -type f -size +0c); do [ -s "$f" ] && FILES+=("$f"); done
-          [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有可发布的产物"; exit 1; }
+          for f in final-release/proxy-bundle-*.apk final-release/"$SRC_ASSET"; do
+            [ -s "$f" ] && FILES+=("$f")
+          done
+          [ "${#FILES[@]}" -gt 0 ] || { echo "::error::没有可发布的 bundle/源码产物"; exit 1; }
           echo "发布 ${#FILES[@]} 个产物到 $TAG"
 
           if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
@@ -605,8 +628,9 @@ jobs:
             gh release create "$TAG" "${FILES[@]}" --title "代理面板 ${{ env.FW_TARGET }} / 内核 ${KV}" --notes-file "$NOTES" --latest --repo "$GH_REPO"
           fi
 
+          # release 只保留 proxy-bundle-*.apk 与源码快照；删除一切历史散包（含旧 kmod-*.apk）。
           gh api --paginate "repos/$GH_REPO/releases/tags/$TAG" \
-            --jq '.assets[]? | select((.name | startswith("proxy-bundle-") | not) and (.name | endswith("-src.tar.gz") | not) and (.name | startswith("kmod-") | not)) | .id' 2>/dev/null \
+            --jq '.assets[]? | select((.name | startswith("proxy-bundle-") | not) and (.name | endswith("-src.tar.gz") | not)) | .id' 2>/dev/null \
           | while read -r aid; do
               [ -n "$aid" ] && gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid" >/dev/null 2>&1 || true
             done || true
