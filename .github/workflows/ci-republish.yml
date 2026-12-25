@@ -1,0 +1,76 @@
+name: ci republish clean releases
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ci-republish.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  republish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 从成功 run 的 artifact 重建干净 release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          R: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          # run_id|tag|src_name
+          LINES=(
+            "51734854709|proxy-orig-an758x-6.18.67|an758x-orig-src.tar.gz|Airoha an758x (an7581/an7583, aarch64_cortex-a53, 内核 6.18.67)"
+            "51733511953|proxy-orig-zwrt-6.12.118|zwrt-orig-src.tar.gz|ZWRT (aarch64_cortex-a53, 内核 6.12.118)"
+            "51733511944|proxy-orig-rtl9617c-6.18.68|rtl9617c-orig-src.tar.gz|RTL9617C (aarch64_cortex-a53, 内核 6.18.68)"
+            "51733511922|proxy-orig-g100s-fcm-7.3.7|g100s-fcm-orig-src.tar.gz|G100S FCM (ZX279133, 内核 7.3.7)"
+          )
+          mkdir -p dl work
+          for entry in "${LINES[@]}"; do
+            IFS='|' read -r run tag src title <<< "$entry"
+            echo "================ $tag (run $run) ================"
+            rm -rf "dl/$run" "work/$tag"; mkdir -p "dl/$run" "work/$tag"
+            if ! gh run download "$run" --repo "$R" --dir "dl/$run"; then
+              echo "::error::下载 artifact 失败 run=$run"
+              continue
+            fi
+            echo "-- artifact 文件概览:"
+            find "dl/$run" -maxdepth 3 -type f | sed "s#dl/$run/##" | head -30
+            find "dl/$run" -type f -name 'proxy-bundle-*.apk' -exec cp {} "work/$tag/" \;
+            find "dl/$run" -type f -name '*-src.tar.gz' -exec cp {} "work/$tag/" \;
+            n=$(find "work/$tag" -maxdepth 1 -name 'proxy-bundle-*.apk' | wc -l)
+            s=$(find "work/$tag" -maxdepth 1 -name '*-src.tar.gz' | wc -l)
+            echo "bundle=$n src=$s"
+            if [ "$n" -lt 1 ]; then
+              echo "::error::$tag 没有 bundle，跳过发布"
+              continue
+            fi
+            NOTES="/tmp/notes-$tag.md"
+            {
+              echo "$title 代理面板整合包。"
+              echo
+              echo "- 每个面板一个 apk：passwall / passwall2 / openclash / nikki / homeproxy（实际以资产为准）。"
+              echo "- kmod 已内嵌，安装时不需要再手动补 kmod；直接："
+              echo
+              echo '  apk add --allow-untrusted /tmp/proxy-bundle-<面板>-*.apk'
+              echo
+              echo "- 同一时间只启用一个面板；源码快照见 *-src.tar.gz。"
+            } > "$NOTES"
+            shopt -s nullglob
+            FILES=("work/$tag"/proxy-bundle-*.apk)
+            [ "$s" -ge 1 ] && FILES+=("work/$tag"/*-src.tar.gz)
+            if gh release view "$tag" --repo "$R" >/dev/null 2>&1; then
+              gh release upload "$tag" "${FILES[@]}" --clobber --repo "$R"
+              gh release edit "$tag" --notes-file "$NOTES" --latest --repo "$R"
+            else
+              gh release create "$tag" "${FILES[@]}" --title "代理面板 $tag" --notes-file "$NOTES" --latest --repo "$R"
+            fi
+            # 只保留 bundle 与源码包，删除任何历史散资产（kmod/索引/旧包）。
+            gh api --paginate "repos/$R/releases/tags/$tag" \
+              --jq '.assets[]? | select((.name|startswith("proxy-bundle-")|not) and (.name|endswith("-src.tar.gz")|not)) | .id' 2>/dev/null \
+            | while read -r aid; do
+                [ -n "$aid" ] && gh api -X DELETE "repos/$R/releases/assets/$aid" >/dev/null 2>&1 || true
+              done || true
+            echo "-- 最终资产:"
+            gh release view "$tag" --repo "$R" --json assets --jq '.assets[].name'
+          done
