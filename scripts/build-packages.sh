@@ -1,28 +1,23 @@
 #!/bin/bash
-# 单文件代理插件闸门（2026-12-24 重写为“直装装配”版）
+# 单文件代理插件闸门（2026-12-25 v4：修正 apk 依赖名）
 #
 # 唯一的交付目标：五条线各出一个 proxy-bundle-<面板>.apk，装进对应固件就能用。
-# 之前的做法是“生成元包目录 -> 让 kconfig 认符号 -> make package/proxy-bundle-x/compile”，
-# 12-24 实测这条路整条断掉：元包符号进不了 .config，编译直接报
-# “No rule to make target 'package/proxy-bundle-x/compile'”。本地在 openwrt main 与
-# immortalwrt 主线上都复现不出（模板 DUMP/扫描均正常），但发现闸门里
-# “rm tmp/.packageinfo tmp/.config-package.in 强制重扫”这一步会让 prepare-tmpinfo 直接
-# 报 “Cannot open 'tmp/.packageinfo'” rc=2 —— 新目录本来就不需要删缓存。
+# 直装装配：面板/核心/依赖照常 make 编出 ipkg，再用 apk mkpkg 直接打成单包，
+# 不经过 kconfig 元包符号与包扫描（12-24 实测那条路会 No rule to make target）。
+# kmod 不写进在线 Depends（派生内核在公开源没有对应 kmod），改为包内私有目录
+# /usr/lib/proxy-kmod 内嵌 + postinst 按运行内核释放并 depmod。
 #
-# 现在不再赌包扫描：面板/核心/依赖照常 make 编出 ipkg，然后在同一脚本里把文件树
-# 用 apk mkpkg 直接打成单包（与 OpenWrt 自己打包 apk 完全同一条命令）。
-# 顺带把内核模块从在线 Depends 里摘出来，改为包内私有目录内嵌 + postinst 释放，
-# 这样设备上 `apk add ./proxy-bundle-x.apk` 不会再报 kmod-xxx (no such package)。
-#
-# 保留的坑位经验：
-#  1) 逐个面板编（整机 .config 全量编译 3 小时也轮不到面板）。
-#  2) passwall/passwall2 的 Shadowsocks Rust 客户端+服务端默认开会拉整条 Rust 主机工具链，显式关掉。
-#  3) 合并要拷 IDIR 那一层：build_dir/<包>/ipkg-*/<包>/，由 merge-bundle.sh 处理。
-#  4) 条件依赖（+CONFIG:包名）一律丢弃，否则会把 naiveproxy/rust 这类编译风暴拉进来。
-#  5) 合并进来的二进制需要的共享库要并进 Depends，否则 CheckDependencies 判缺库（本次改为
-#     直接用被合并包自己的 Depends 并集，见 gen 里的 udeps）。
-#  6) 第一个面板要现编 Go 主机工具链+全部核心，超时给到 5400s；失败重试一次 + 打包阶段补编。
-#  7) kmod 的 apk 落在 bin/targets/<board>/<subtarget>/packages/，不在 bin/packages。
+# 坑位：
+#  1) 逐个面板编；首个面板给 5400s，失败重试 3600s，打包前补编缺失核心。
+#  2) passwall/passwall2 的 Shadowsocks Rust 默认开会拉整条 Rust 工具链，显式关掉。
+#  3) 合并拷 IDIR 层 build_dir/<包>/ipkg-*/<包>/，由 merge-bundle.sh 处理。
+#  4) 条件依赖（+CONFIG:包名）丢弃，避免拉 naiveproxy/rust 编译风暴。
+#  5) 被合并包自身 Depends 取并集作为用户态依赖；kmod 摘除；
+#     【v4 关键】OpenWrt 元数据里的 '+' 是 Makefile 选中前缀，OpenWrt 自己的 apk
+#     打包后端会剥掉；直装 mkpkg 不会剥，必须在传入前 sed 去掉，否则 .PKGINFO 里
+#     依赖名变成 "+ca-bundle"，设备 apk add 时逐个报 no such package。
+#  6) 不要 rm tmp/.packageinfo / tmp/.config-package.in：会让 prepare-tmpinfo rc=2。
+#  7) 收尾把 bin 下 kmod-*.apk 移到诊断目录，避免 yml 的 find 把散包传上 release。
 set -uo pipefail
 
 cd /tmp/pw || exit 1
@@ -109,7 +104,11 @@ gen() {
   for m in $pkgs; do extra=$(printf '%s\n' "$extra" | grep -vx "+$m" | grep -vx "$m"); done
   extra=$(printf '%s\n' "$extra" | grep -v '^$' | tr '\n' ' ')
   kdeps=$(printf '%s\n' "$extra" | tr ' ' '\n' | grep -oE '^[+]?kmod-[a-z0-9][a-z0-9-]*$' | sed 's/^+//' | sort -u)
-  udeps=$(printf '%s\n' "$extra" | tr ' ' '\n' | grep -vE '^[+]?kmod-' | grep -v '^$' | sort -u | tr '\n' ' ')
+  udeps=$(printf '%s\n' "$extra" | tr ' ' '\n' \
+          | grep -vE '^[+]?kmod-' | grep -v '^$' \
+          | sed -E 's/^\+//' \
+          | grep -E '^[a-z0-9][a-z0-9._-]*$' \
+          | sort -u | tr '\n' ' ')
   for d in $KMOD_DROP; do [ -n "$d" ] && kdeps=$(printf '%s\n' "$kdeps" | grep -vx "$d"); done
   klist="$kdeps"
   for d in $KMODS $KMOD_EXTRA; do
@@ -137,7 +136,7 @@ AUX=""
 for n in $BUNDLES; do for p in ${BPK[$n]}; do AUX="$AUX $p"; done; done
 AUX="$(echo $AUX | tr ' ' '\n' | sort -u)"
 
-# ---------- 2. 裁 .config（只留面板+核心+kmod+辅助包的依赖闭包） ----------
+# ---------- 2. 裁 .config ----------
 echo "=== 裁剪 .config"
 cp .config .config.full.bak
 BEFORE=$(grep -c '^CONFIG_PACKAGE_.*=y' .config.full.bak)
@@ -150,7 +149,7 @@ for pfx in luci-app-passwall luci-app-passwall2; do
     echo "# CONFIG_PACKAGE_${pfx}_${k} is not set" >> .config
   done
 done
-# 注意：不要再 rm tmp/.packageinfo / tmp/.config-package.in（那会让 prepare-tmpinfo 直接失败）。
+# 不要 rm tmp/.packageinfo / tmp/.config-package.in（会让 prepare-tmpinfo 失败）。
 make defconfig > /tmp/log-defconfig-prune.txt 2>&1
 AFTER=$(grep -c '^CONFIG_PACKAGE_.*=y' .config)
 echo "裁剪前 ${BEFORE} 个包 =y，裁剪+defconfig 后 ${AFTER} 个"
@@ -177,7 +176,7 @@ for p in $PANEL_DIRS; do
   fi
 done
 
-# ---------- 4. 补编核心/辅助包（面板 Depends 未必自动拉全，不显式编就不出 ipkg） ----------
+# ---------- 4. 补编核心/辅助包 ----------
 for p in $CORES $AUX; do
   ad=$(alias_pkg "$p")
   ls -d build_dir/target-*/"$ad"/ipkg-* >/dev/null 2>&1 && continue
@@ -209,7 +208,7 @@ for n in $BUNDLES; do
 done
 ls -1 kmod-embed/*/ 2>/dev/null | sed 's#/$##' > "$DIAG/kmod-embed-panels.txt" 2>/dev/null || true
 
-# ---------- 6. 直装装配：apk mkpkg 打单包 ----------
+# ---------- 6. 直装装配 ----------
 assemble_direct() {
   local n="$1" name="proxy-bundle-$n" arch hostbin idir deps key out scripts signopt bdir
   arch=$(grep -m1 '^CONFIG_TARGET_ARCH_PACKAGES=' .config 2>/dev/null | cut -d'"' -f2)
@@ -290,6 +289,10 @@ for p in $PANEL_DIRS $I18N $CORES $KMODS; do
   ap=$(alias_pkg "$p")
   if find bin/packages bin/targets -name "$ap-*.apk" 2>/dev/null | grep -q .; then echo "  OK $p"; else echo "  缺 $p"; echo "$p (missing)" >> /tmp/failed.txt; fi
 done
+
+# 把 kmod 散 apk 移出 bin，避免 yml 收尾 find 把它们发布到 release。
+mkdir -p "$DIAG/kmod-apk-stash"
+find bin -type f -name 'kmod-*.apk' -exec mv -n {} "$DIAG/kmod-apk-stash/" \; 2>/dev/null || true
 
 echo "=== 整合包清单"
 ls -lh "$OUT/bundle" 2>/dev/null || true
