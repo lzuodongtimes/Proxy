@@ -36,6 +36,7 @@ KMODS="${KMODS_OVERRIDE:-kmod-tun kmod-nft-tproxy kmod-nft-socket kmod-inet-diag
 KMOD_DROP="${KMOD_DROP:-}"
 KMOD_EXTRA="${KMOD_EXTRA:-}"
 BUNDLES="passwall passwall2 openclash nikki homeproxy"
+BUNDLE_VERSION="1.0.0-r1"
 declare -A BPK KEMBED BDEPS BDESC
 
 kmod_closure() {
@@ -228,9 +229,38 @@ assemble_direct() {
     cp kmod-embed/"$name"/*.dat "$idir/usr/lib/proxy-kmod/"
     echo "  [直装] 内嵌模块 $(ls kmod-embed/"$name"/*.dat | wc -l) 个"
   fi
+  # PassWall 版本缓存：bundle 直装把 luci-app-passwall 等包合并进单个 apk，
+  # 设备 apk 数据库里没有独立的 luci-app-passwall 包，api.get_version() 返回空串，
+  # 导致 subscribe.lua:1910 拼 UA 与 controller/passwall.lua:907 写 passwall-version
+  # 两处 nil 拼接崩溃（订阅报错 / 下载备份 HTTP 500）。
+  # 安装即写缓存，并由 init.d 在每次开机时重建（/tmp 为 tmpfs）。
+  # 放在 kmod 释放逻辑之前，避免无内嵌 kmod 时提前 exit 0 跳过。
+  VER_HOOK=""
+  VER_INITD=""
+  case "$n" in
+    passwall|passwall2)
+      VER_INITD="/etc/init.d/proxy-bundle-$n-version"
+      VER_HOOK="# PassWall 版本缓存（bundle 直装无独立 luci-app-passwall 包元数据）
+mkdir -p /tmp/etc/passwall_tmp
+echo '$BUNDLE_VERSION' > /tmp/etc/passwall_tmp/passwall_version
+$VER_INITD enable >/dev/null 2>&1 || true"
+      mkdir -p "$idir/etc/init.d"
+      cat > "$idir$VER_INITD" <<EOF
+#!/bin/sh /etc/rc.common
+START=99
+start() {
+  mkdir -p /tmp/etc/passwall_tmp
+  echo '$BUNDLE_VERSION' > /tmp/etc/passwall_tmp/passwall_version
+}
+EOF
+      chmod +x "$idir$VER_INITD"
+      ;;
+  esac
+
   scripts="/tmp/apkscripts-$name"; rm -rf "$scripts"; mkdir -p "$scripts"
-  cat > "$scripts/post-install" <<'EOS'
-#!/bin/sh
+  printf '#!/bin/sh\n' > "$scripts/post-install"
+  [ -z "$VER_HOOK" ] || printf '%s\n' "$VER_HOOK" >> "$scripts/post-install"
+  cat >> "$scripts/post-install" <<'EOS'
 SD=/usr/lib/proxy-kmod
 [ -d "$SD" ] || exit 0
 KV=$(uname -r)
@@ -242,22 +272,20 @@ for f in "$SD"/*.ko.dat; do
   [ -e "$t" ] || cp "$f" "$t" 2>/dev/null
 done
 /sbin/depmod -a "$KV" 2>/dev/null || /sbin/depmod -a 2>/dev/null || true
-exit 0
 EOS
+  echo 'exit 0' >> "$scripts/post-install"
   cp "$scripts/post-install" "$scripts/post-upgrade"
-  cat > "$scripts/pre-deinstall" <<'EOS'
-#!/bin/sh
-/sbin/depmod -a 2>/dev/null || true
-exit 0
-EOS
+  printf '#!/bin/sh\n/sbin/depmod -a 2>/dev/null || true\n' > "$scripts/pre-deinstall"
+  [ -z "$VER_INITD" ] || echo "$VER_INITD disable >/dev/null 2>&1 || true" >> "$scripts/pre-deinstall"
+  echo 'exit 0' >> "$scripts/pre-deinstall"
   chmod +x "$scripts"/* 2>/dev/null || true
   deps="${BDEPS[$n]}"
   key="$PWD/private-key.pem"; signopt=""
   [ -f "$key" ] && signopt="--sign $key"
   mkdir -p "$OUT/bundle"
-  out="$OUT/bundle/$name-1.0.0-r1.apk"; rm -f "$out"
+  out="$OUT/bundle/$name-$BUNDLE_VERSION.apk"; rm -f "$out"
   SOURCE_DATE_EPOCH=0 "$hostbin/fakeroot" "$hostbin/apk" mkpkg \
-    --info "name:$name" --info "version:1.0.0-r1" \
+    --info "name:$name" --info "version:$BUNDLE_VERSION" \
     --info "tags:openwrt:section=net" \
     --info "description:${BDESC[$n]:-$name}" \
     --info "arch:$arch" --info "license:MIT" \
